@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>全球百大顶奢设计酒店地图 · The Design Hotel Atlas</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<style>
+:root{
+  --bg:#0b0b0c;--panel:#111113;--panel2:#18181b;--line:#2a2824;--text:#ece7dc;--muted:#8f897c;
+  --gold:#c9a961;--gold2:#e6cf8f;--shadow:0 12px 40px rgba(0,0,0,.55);
+  --serif:"Cormorant Garamond","Didot","Bodoni MT",Georgia,"Songti SC","Noto Serif CJK SC","Source Han Serif SC",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+}
+body.light{--bg:#f4f1ea;--panel:#fbf9f4;--panel2:#f1ede3;--line:#ddd5c3;--text:#1c1a16;--muted:#7a7365;--gold:#9a7b2f;--gold2:#7d621f;--shadow:0 12px 40px rgba(60,50,20,.18)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:13px;display:flex;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+#side{width:380px;flex:none;height:100%;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:1000}
+#map{flex:1;height:100%;background:var(--bg)}
+header{padding:22px 22px 14px;border-bottom:1px solid var(--line)}
+.eyebrow{font-size:10px;letter-spacing:.38em;color:var(--gold);text-transform:uppercase}
+h1{font-family:var(--serif);font-weight:500;font-size:25px;letter-spacing:.06em;margin:8px 0 2px;line-height:1.25}
+.sub{font-family:var(--serif);font-style:italic;color:var(--muted);font-size:14px;letter-spacing:.04em}
+.progress{margin-top:14px}
+.prow{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:var(--muted);letter-spacing:.08em}
+.prow b{font-family:var(--serif);font-size:20px;font-weight:500;color:var(--gold2);letter-spacing:0;margin-right:2px}
+.bar{height:2px;background:var(--line);margin-top:8px;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--gold),var(--gold2));transition:width .4s}
+.gstats{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:9px;font-size:10.5px;color:var(--muted)}
+.gstats span i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.controls{padding:14px 22px 10px;border-bottom:1px solid var(--line)}
+.search{position:relative}
+.search input{width:100%;background:var(--panel2);border:1px solid var(--line);padding:10px 30px 10px 12px;outline:none;border-radius:2px;letter-spacing:.02em}
+.search input:focus{border-color:var(--gold)}
+.search input::placeholder{color:var(--muted)}
+.search button{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--muted);font-size:16px;padding:4px 8px;display:none}
+.flabel{font-size:9.5px;letter-spacing:.3em;color:var(--muted);text-transform:uppercase;margin:13px 0 7px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:none;border:1px solid var(--line);padding:5px 10px;border-radius:20px;font-size:11.5px;color:var(--muted);transition:.15s;white-space:nowrap}
+.chip:hover{border-color:var(--gold);color:var(--text)}
+.chip.on{border-color:var(--gold);color:var(--gold2);background:rgba(201,169,97,.1)}
+.chip i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:0}
+.chip small{opacity:.6;margin-left:4px;font-size:10px}
+.row2{display:flex;gap:8px;margin-top:12px}
+select{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line);padding:8px 8px;border-radius:2px;outline:none}
+select:focus{border-color:var(--gold)}
+.meta{display:flex;justify-content:space-between;align-items:center;padding:10px 22px;font-size:11px;color:var(--muted);letter-spacing:.06em;border-bottom:1px solid var(--line)}
+.meta button{background:none;border:0;color:var(--gold);font-size:11px;padding:0;letter-spacing:.06em}
+#list{flex:1;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.item{padding:12px 22px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;gap:11px;transition:background .15s}
+.item:hover{background:var(--panel2)}
+.item .dot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none}
+.item .zh{font-family:var(--serif);font-size:15.5px;letter-spacing:.03em}
+.item .en{font-family:var(--serif);font-style:italic;color:var(--muted);font-size:12.5px;margin-top:1px}
+.item .ds{font-size:11px;color:var(--muted);margin-top:4px}
+.item .ds b{color:var(--gold);font-weight:400}
+.item .st{margin-left:auto;flex:none;color:var(--gold2);font-size:12px;padding-top:3px}
+.empty{padding:40px 22px;text-align:center;color:var(--muted);font-family:var(--serif);font-style:italic;font-size:15px}
+footer{padding:12px 22px;border-top:1px solid var(--line);display:flex;gap:8px}
+.btn{flex:1;background:none;border:1px solid var(--gold);color:var(--gold2);padding:9px 6px;font-size:11.5px;letter-spacing:.12em;border-radius:2px;transition:.15s}
+.btn:hover,.btn.solid{background:var(--gold);color:#0b0b0c}
+.btn.solid:hover{background:var(--gold2)}
+.btn.ghost{border-color:var(--line);color:var(--muted)}
+.btn.ghost:hover{background:none;border-color:var(--gold);color:var(--gold2)}
+.fab{position:absolute;z-index:900;right:14px;background:var(--panel);border:1px solid var(--line);color:var(--gold2);width:40px;height:40px;border-radius:50%;box-shadow:var(--shadow);font-size:16px;display:flex;align-items:center;justify-content:center}
+.fab:hover{border-color:var(--gold)}
+#themeBtn{top:14px}
+#fitBtn{top:62px}
+#menuBtn{display:none;top:110px}
+.legend{position:absolute;z-index:900;right:14px;bottom:26px;background:var(--panel);border:1px solid var(--line);padding:10px 14px;box-shadow:var(--shadow);font-size:11px;color:var(--muted);line-height:1.9;border-radius:2px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px}
+/* markers */
+.mk{width:16px;height:16px;border-radius:50%;border:2px solid rgba(11,11,12,.85);box-shadow:0 0 0 1px rgba(255,255,255,.25),0 2px 8px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:10px;line-height:1;color:#0b0b0c;font-weight:700;transition:transform .15s}
+.mk:hover{transform:scale(1.35)}
+.mk.visited{width:22px;height:22px;margin:-3px;box-shadow:0 0 0 2px var(--gold2),0 2px 10px rgba(0,0,0,.6)}
+.mk.wish{width:22px;height:22px;margin:-3px;box-shadow:0 0 0 2px #fff,0 2px 10px rgba(0,0,0,.6)}
+.cl{border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 14px rgba(0,0,0,.55)}
+.cl span{background:var(--panel);color:var(--gold2);border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:15px}
+/* popup */
+.leaflet-container{font-family:var(--sans);background:var(--bg)}
+.leaflet-popup-content-wrapper{background:var(--panel);color:var(--text);border-radius:3px;border:1px solid var(--gold);box-shadow:var(--shadow);padding:0}
+.leaflet-popup-content{margin:0;width:320px!important;max-width:78vw}
+.leaflet-popup-tip{background:var(--panel);border:1px solid var(--gold)}
+.leaflet-container a.leaflet-popup-close-button{color:var(--muted);top:8px;right:8px}
+.card{padding:20px 20px 16px}
+.card .tag{font-size:9.5px;letter-spacing:.26em;text-transform:uppercase;display:flex;align-items:center;gap:7px;color:var(--muted);padding-right:16px}
+.card .tag i{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
+.card h2{font-family:var(--serif);font-weight:500;font-size:22px;margin:9px 0 1px;letter-spacing:.04em;line-height:1.25}
+.card .en{font-family:var(--serif);font-style:italic;color:var(--muted);font-size:14px}
+.card blockquote{margin:14px 0;padding:11px 14px;border-left:2px solid var(--gold);background:var(--panel2);font-family:var(--serif);font-size:15px;line-height:1.6;letter-spacing:.02em}
+.card dl{margin:0;display:grid;grid-template-columns:62px 1fr;gap:6px 10px;font-size:12px;line-height:1.5}
+.card dt{color:var(--gold);font-size:10px;letter-spacing:.14em;padding-top:2px}
+.card dd{margin:0}
+.card .acts{display:flex;gap:8px;margin-top:15px}
+.card .acts button{flex:1;background:none;border:1px solid var(--line);padding:8px 4px;font-size:12px;border-radius:2px;color:var(--muted);transition:.15s}
+.card .acts button:hover{border-color:var(--gold);color:var(--gold2)}
+.card .acts button.on{background:var(--gold);border-color:var(--gold);color:#0b0b0c}
+.card .gm{display:block;margin-top:11px;text-align:center;color:var(--muted);font-size:11px;letter-spacing:.1em;text-decoration:none}
+.card .gm:hover{color:var(--gold2)}
+.leaflet-control-zoom a{background:var(--panel)!important;color:var(--gold2)!important;border-color:var(--line)!important}
+.leaflet-control-attribution{background:rgba(0,0,0,.45)!important;color:#888!important;font-size:9.5px}
+.leaflet-control-attribution a{color:#aaa!important}
+body.light .leaflet-control-attribution{background:rgba(255,255,255,.7)!important}
+/* modal */
+#modal{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(3px)}
+#modal.show{display:flex}
+.mbox{background:var(--panel);border:1px solid var(--gold);max-width:580px;width:100%;max-height:88vh;overflow:auto;padding:30px 32px 26px;position:relative;box-shadow:var(--shadow);border-radius:3px}
+.mbox h3{font-family:var(--serif);font-weight:500;font-size:23px;margin:8px 0 4px;letter-spacing:.05em}
+.mbox .x{position:absolute;top:12px;right:14px;background:none;border:0;color:var(--muted);font-size:22px}
+.mbox ol{padding:0;margin:18px 0 0;list-style:none;counter-reset:s}
+.mbox li{counter-increment:s;position:relative;padding:0 0 15px 44px;line-height:1.7;font-size:13px}
+.mbox li:before{content:counter(s,decimal-leading-zero);position:absolute;left:0;top:-3px;font-family:var(--serif);font-size:21px;color:var(--gold)}
+.mbox code{background:var(--panel2);border:1px solid var(--line);padding:1px 6px;border-radius:2px;font-size:12px;color:var(--gold2)}
+.mbox a{color:var(--gold2)}
+.mbox .tip{border-top:1px solid var(--line);margin-top:6px;padding-top:14px;color:var(--muted);font-size:12px;line-height:1.7}
+.mbox .macts{display:flex;gap:10px;margin-top:18px}
+#toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%) translateY(20px);background:var(--panel);border:1px solid var(--gold);color:var(--gold2);padding:10px 20px;z-index:4000;opacity:0;transition:.3s;pointer-events:none;font-size:12px;letter-spacing:.08em;border-radius:2px}
+#toast.show{opacity:1;transform:translateX(-50%)}
+@media(max-width:820px){
+  #side{position:absolute;left:0;top:0;width:min(380px,92vw);transform:translateX(-100%);transition:transform .3s;box-shadow:var(--shadow)}
+  body.open #side{transform:none}
+  #menuBtn{display:flex}
+  .legend{display:none}
+}
+</style>
+</head>
+<body>
+<aside id="side">
+  <header>
+    <div class="eyebrow">The Design Hotel Atlas</div>
+    <h1>全球百大顶奢设计酒店地图</h1>
+    <div class="sub">125 flagship hotels of architectural distinction</div>
+    <div class="progress">
+      <div class="prow"><span><b id="nVisited">0</b>/ <span id="nTotal"></span> 已入住</span><span><b id="nWish">0</b>心愿单</span></div>
+      <div class="bar"><i id="pbar" style="width:0"></i></div>
+      <div class="gstats" id="gstats"></div>
+    </div>
+  </header>
+  <div class="controls">
+    <div class="search"><input id="q" type="search" placeholder="搜索酒店、城市、品牌或建筑师（如 Kerry Hill）" autocomplete="off"><button id="qx" title="清除">×</button></div>
+    <div class="flabel">集团</div>
+    <div class="chips" id="fGroup"></div>
+    <div class="flabel">区域</div>
+    <div class="chips" id="fRegion"></div>
+    <div class="row2">
+      <select id="fBrand" title="品牌"></select>
+      <select id="fStatus" title="打卡状态">
+        <option value="">全部状态</option><option value="visited">✓ 已入住</option><option value="wish">♥ 心愿单</option><option value="none">未标记</option>
+      </select>
+    </div>
+  </div>
+  <div class="meta"><span id="count"></span><button id="reset">重置筛选</button></div>
+  <div id="list"></div>
+  <footer>
+    <button class="btn solid" id="exportBtn">导出 CSV</button>
+    <button class="btn" id="guideBtn">My Maps 导入教程</button>
+  </footer>
+</aside>
+<div id="map"></div>
+<button class="fab" id="themeBtn" title="切换深 / 浅底图">◐</button>
+<button class="fab" id="fitBtn" title="显示全部结果">⤢</button>
+<button class="fab" id="menuBtn" title="筛选与列表">☰</button>
+<div class="legend" id="legend"></div>
+
+<div id="modal"><div class="mbox">
+  <button class="x" id="mClose">×</button>
+  <div class="eyebrow">Google My Maps</div>
+  <h3>将酒店清单导入 Google 我的地图</h3>
+  <ol>
+    <li>点击下方 <b>导出 CSV</b>，得到 <code>luxury_design_hotels.csv</code>（UTF-8 带 BOM，中文不会乱码）。</li>
+    <li>打开 <a href="https://www.google.com/mymaps" target="_blank" rel="noopener">google.com/mymaps</a>，登录后点击 <b>创建新地图</b>。</li>
+    <li>在左上角未命名图层下点击 <b>导入</b>，上传刚才的 CSV 文件。</li>
+    <li>“选择用于放置地标的列”：勾选 <code>纬度</code> 与 <code>经度</code>（会自动识别为纬度 / 经度）。</li>
+    <li>“选择用作地标标题的列”：选择 <code>中文名称</code>（或 <code>英文名称</code>），点击 <b>完成</b>。</li>
+    <li>想按集团着色：图层下点击 <b>统一样式 → 按数据列设置样式 → 所属集团</b>；也可选 <code>区域</code> 或 <code>打卡状态</code>。</li>
+    <li>手机端打开 Google Maps → <b>已保存 → 地图</b>，即可在旅途中随时查看。</li>
+  </ol>
+  <div class="tip">提示：单个图层上限 2000 行，本表可一次导入。导出的 CSV 会附带你当前的「已入住 / 心愿单」标记（<code>打卡状态</code> 列）。打卡数据仅保存在本浏览器的 localStorage 中。</div>
+  <div class="macts">
+    <button class="btn solid" id="mExport">导出全部 CSV</button>
+    <button class="btn" id="mExportF">仅导出当前筛选结果</button>
+  </div>
+</div></div>
+<div id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+const HOTELS = [{"zh":"安缦东京","en":"Aman Tokyo","group":"独立奢牌","brand":"Aman 安缦","designer":"Kerry Hill Architects","address":"The Otemachi Tower, 1-5-6 Otemachi, Chiyoda-ku, Tokyo 100-0004","city":"东京","country":"日本","region":"东亚","season":"3–5月、10–12月","highlight":"30米挑高的和纸灯笼大堂，以石、木、和纸在摩天楼顶重构日式町屋的静谧","lat":35.6856,"lng":139.7654},{"zh":"安缦京都","en":"Aman Kyoto","group":"独立奢牌","brand":"Aman 安缦","designer":"Kerry Hill Architects","address":"1 Okitayama Washimine-cho, Kita-ku, Kyoto 603-8458","city":"京都","country":"日本","region":"东亚","season":"4月、11月","highlight":"隐于鹰峰苔庭秘林中的黑色极简亭阁，Kerry Hill 的遗作","lat":35.0503,"lng":135.7312},{"zh":"安缦伊沐","en":"Amanemu","group":"独立奢牌","brand":"Aman 安缦","designer":"Kerry Hill Architects","address":"2165 Hazako, Hamajima-cho, Shima, Mie 517-0403","city":"志摩","country":"日本","region":"东亚","season":"4–5月、10–11月","highlight":"日式民家的黑瓦坡顶对望英虞湾，温泉水景庭院贯穿全局","lat":34.2925,"lng":136.778},{"zh":"颐和安缦","en":"Aman Summer Palace","group":"独立奢牌","brand":"Aman 安缦","designer":"Jaya Ibrahim","address":"1 Gongmenqian Street, Summer Palace, Haidian, Beijing 100091","city":"北京","country":"中国","region":"东亚","season":"4–5月、9–10月","highlight":"颐和园东门旁的百年皇家院落，明式家具与一道暗门直通园内","lat":39.998,"lng":116.276},{"zh":"法云安缦","en":"Amanfayun","group":"独立奢牌","brand":"Aman 安缦","designer":"Jaya Ibrahim","address":"22 Fayun Lane, West Lake Street, Xihu, Hangzhou 310013","city":"杭州","country":"中国","region":"东亚","season":"3–5月、9–11月","highlight":"灵隐诸寺环抱的茶园古村，夯土墙与石径保留江南村落的原貌","lat":30.2405,"lng":120.094},{"zh":"养云安缦","en":"Amanyangyun","group":"独立奢牌","brand":"Aman 安缦","designer":"Kerry Hill Architects","address":"6161 Yuanjiang Road, Minhang, Shanghai 201111","city":"上海","country":"中国","region":"东亚","season":"4–5月、10–11月","highlight":"自江西迁移而来的明清古宅与千年香樟林，嵌入极简的当代院落","lat":31.0527,"lng":121.4495},{"zh":"安缦奇岭","en":"Amangiri","group":"独立奢牌","brand":"Aman 安缦","designer":"Marwan Al-Sayed; Wendell Burnette; Rick Joy","address":"1 Kayenta Road, Canyon Point, Utah 84741","city":"峡谷点","country":"美国","region":"北美","season":"3–5月、9–11月","highlight":"混凝土体块嵌入纳瓦霍砂岩荒漠，泳池环抱一整块巨岩","lat":37.0147,"lng":-111.6113},{"zh":"安缦纽约","en":"Aman New York","group":"独立奢牌","brand":"Aman 安缦","designer":"Jean-Michel Gathy (Denniston)","address":"The Crown Building, 730 Fifth Avenue, New York, NY 10019","city":"纽约","country":"美国","region":"北美","season":"4–6月、9–11月","highlight":"1921年皇冠大厦里的东方静谧，水墨壁画、壁炉与空中花园露台","lat":40.7626,"lng":-73.9747},{"zh":"安缦威尼斯","en":"Aman Venice","group":"独立奢牌","brand":"Aman 安缦","designer":"Jean-Michel Gathy (Denniston)","address":"Palazzo Papadopoli, Calle Tiepolo 1364, San Polo, 30125 Venezia","city":"威尼斯","country":"意大利","region":"欧洲","season":"4–6月、9–10月","highlight":"16世纪帕帕多波利宫，提埃波罗湿壁画下摆放着当代极简家具","lat":45.4367,"lng":12.3316},{"zh":"安缦佐伊","en":"Amanzoe","group":"独立奢牌","brand":"Aman 安缦","designer":"Ed Tuttle","address":"Agios Panteleimonas, Kranidi, Argolida 213 00","city":"波尔托海利","country":"希腊","region":"欧洲","season":"5–6月、9–10月","highlight":"山顶上的当代卫城，列柱回廊与倒影池俯瞰爱琴海","lat":37.3698,"lng":23.1097},{"zh":"安缦达瑞","en":"Amandari","group":"独立奢牌","brand":"Aman 安缦","designer":"Peter Muller","address":"Jalan Raya Kedewatan, Ubud, Gianyar, Bali 80571","city":"乌布","country":"印度尼西亚","region":"东南亚","season":"5–9月","highlight":"巴厘村落式布局，绿色无边泳池依阿勇河谷梯田的弧线而建","lat":-8.4886,"lng":115.2437},{"zh":"安缦普里","en":"Amanpuri","group":"独立奢牌","brand":"Aman 安缦","designer":"Ed Tuttle","address":"Pansea Beach, 118 Moo 3 Srisoonthorn Road, Cherngtalay, Phuket 83110","city":"普吉岛","country":"泰国","region":"东南亚","season":"11月–次年4月","highlight":"安缦开山之作，椰林间的泰式亭阁与黑色泳池定义了度假酒店美学","lat":7.9862,"lng":98.2728},{"zh":"安缦吉沃","en":"Amanjiwo","group":"独立奢牌","brand":"Aman 安缦","designer":"Ed Tuttle","address":"Desa Majaksingi, Borobudur, Magelang, Central Java 56553","city":"马格朗","country":"印度尼西亚","region":"东南亚","season":"5–9月","highlight":"石灰岩圆顶呼应婆罗浮屠佛塔，主轴线正对千年圣迹","lat":-7.6317,"lng":110.202},{"zh":"安缦诺伊","en":"Amanoi","group":"独立奢牌","brand":"Aman 安缦","designer":"Jean-Michel Gathy (Denniston)","address":"Vinh Hy Village, Vinh Hai, Ninh Hai, Ninh Thuan","city":"宁顺","country":"越南","region":"东南亚","season":"1–8月","highlight":"努伊楚国家公园悬崖上的越式亭阁，崖顶泳池直面永熙湾","lat":11.7105,"lng":109.1975},{"zh":"香港瑰丽酒店","en":"Rosewood Hong Kong","group":"独立奢牌","brand":"Rosewood 瑰丽","designer":"Tony Chi; KPF","address":"Victoria Dockside, 18 Salisbury Road, Tsim Sha Tsui, Kowloon","city":"香港","country":"中国","region":"东亚","season":"10–12月、3–4月","highlight":"Tony Chi 以“垂直庄园”为题，艺术收藏与维港全景层层递进","lat":22.2946,"lng":114.1747},{"zh":"北京瑰丽酒店","en":"Rosewood Beijing","group":"独立奢牌","brand":"Rosewood 瑰丽","designer":"BAR Studio","address":"Jing Guang Centre, Hujialou, Chaoyang, Beijing 100020","city":"北京","country":"中国","region":"东亚","season":"4–5月、9–10月","highlight":"以当代手法转译四合院与山水，铜、石、木的层次极为克制","lat":39.9188,"lng":116.4545},{"zh":"琅勃拉邦瑰丽酒店","en":"Rosewood Luang Prabang","group":"独立奢牌","brand":"Rosewood 瑰丽","designer":"Bill Bensley","address":"Nauea Village, Luang Prabang","city":"琅勃拉邦","country":"老挝","region":"东南亚","season":"11月–次年3月","highlight":"Bill Bensley 在瀑布溪谷间搭建的法属印支风山地帐篷营","lat":19.859,"lng":102.104},{"zh":"巴黎克里雍瑰丽酒店","en":"Hôtel de Crillon, A Rosewood Hotel","group":"独立奢牌","brand":"Rosewood 瑰丽","designer":"Ange-Jacques Gabriel; Richard Martinet; Aline Asmar d'Amman; Karl Lagerfeld","address":"10 Place de la Concorde, 75008 Paris","city":"巴黎","country":"法国","region":"欧洲","season":"4–6月、9–10月","highlight":"18世纪协和广场宫殿，Karl Lagerfeld 亲自操刀两间顶级套房","lat":48.8677,"lng":2.3215},{"zh":"京都四季酒店","en":"Four Seasons Hotel Kyoto","group":"独立奢牌","brand":"Four Seasons 四季","designer":"Kume Sekkei; HBA","address":"445-3 Myohoin Maekawa-cho, Higashiyama-ku, Kyoto 605-0932","city":"京都","country":"日本","region":"东亚","season":"4月、11月","highlight":"围绕有800年历史的池泉庭园“积翠园”展开的现代数寄屋","lat":34.9903,"lng":135.7757},{"zh":"巴黎四季乔治五世酒店","en":"Four Seasons Hotel George V, Paris","group":"独立奢牌","brand":"Four Seasons 四季","designer":"Pierre-Yves Rochon","address":"31 Avenue George V, 75008 Paris","city":"巴黎","country":"法国","region":"欧洲","season":"4–6月、9–10月","highlight":"1928年装饰艺术宫殿，Jeff Leatham 的花艺装置成为空间的一部分","lat":48.8687,"lng":2.3009},{"zh":"佛罗伦萨四季酒店","en":"Four Seasons Hotel Firenze","group":"独立奢牌","brand":"Four Seasons 四季","designer":"Pierre-Yves Rochon","address":"Borgo Pinti 99, 50121 Firenze","city":"佛罗伦萨","country":"意大利","region":"欧洲","season":"4–6月、9–10月","highlight":"15世纪盖拉尔代斯卡宫与修道院，原作湿壁画环绕城中最大私家花园","lat":43.7765,"lng":11.266},{"zh":"金三角四季帐篷营","en":"Four Seasons Tented Camp Golden Triangle","group":"独立奢牌","brand":"Four Seasons 四季","designer":"Bill Bensley","address":"499 Moo 1, Wiang, Chiang Saen, Chiang Rai 57150","city":"清莱","country":"泰国","region":"东南亚","season":"11月–次年2月","highlight":"19世纪探险风的丛林奢华帐篷，手工铜浴缸对望湄公河雨林","lat":20.373,"lng":100.0771},{"zh":"波拉波拉四季度假村","en":"Four Seasons Resort Bora Bora","group":"独立奢牌","brand":"Four Seasons 四季","designer":"BAMO; Pierre-Jean Picart","address":"Motu Tehotu, Bora Bora, French Polynesia","city":"波拉波拉","country":"法属波利尼西亚","region":"海岛","season":"5–10月","highlight":"波利尼西亚茅草水屋排布于潟湖之上，正对奥特马努火山","lat":-16.4735,"lng":-151.706},{"zh":"曼谷湄南河四季酒店","en":"Four Seasons Hotel Bangkok at Chao Phraya River","group":"独立奢牌","brand":"Four Seasons 四季","designer":"Jean-Michel Gathy (Denniston)","address":"300/1 Charoen Krung Road, Yannawa, Sathorn, Bangkok 10120","city":"曼谷","country":"泰国","region":"东南亚","season":"11月–次年2月","highlight":"层层庭院与水景串联的城市度假村，Gathy 标志性的水上轴线","lat":13.7122,"lng":100.5103},{"zh":"冲浪俱乐部四季酒店","en":"Four Seasons Hotel at The Surf Club","group":"独立奢牌","brand":"Four Seasons 四季","designer":"Richard Meier; Joseph Dirand","address":"9011 Collins Avenue, Surfside, FL 33154","city":"迈阿密","country":"美国","region":"北美","season":"12月–次年4月","highlight":"Richard Meier 的白色玻璃体量包裹1930年俱乐部，Joseph Dirand 的奶油色极简室内","lat":25.8777,"lng":-80.1212},{"zh":"曼谷文华东方酒店","en":"Mandarin Oriental, Bangkok","group":"独立奢牌","brand":"Mandarin Oriental 文华东方","designer":"1876年历史建筑; Jeffrey Wilkes (翻新)","address":"48 Oriental Avenue, Bang Rak, Bangkok 10500","city":"曼谷","country":"泰国","region":"东南亚","season":"11月–次年2月","highlight":"湄南河畔的百年传奇，作家翼的殖民风中庭是东方酒店美学的原点","lat":13.7235,"lng":100.514},{"zh":"东京文华东方酒店","en":"Mandarin Oriental, Tokyo","group":"独立奢牌","brand":"Mandarin Oriental 文华东方","designer":"César Pelli; Ryu Kosaka; Reiko Sudo","address":"2-1-1 Nihonbashi Muromachi, Chuo-ku, Tokyo 103-8328","city":"东京","country":"日本","region":"东亚","season":"3–5月、10–12月","highlight":"以“森与水”为主题，须藤玲子的织物贯穿日本桥三井塔高层","lat":35.687,"lng":139.773},{"zh":"巴塞罗那文华东方酒店","en":"Mandarin Oriental, Barcelona","group":"独立奢牌","brand":"Mandarin Oriental 文华东方","designer":"Patricia Urquiola","address":"Passeig de Gràcia 38-40, 08007 Barcelona","city":"巴塞罗那","country":"西班牙","region":"欧洲","season":"5–6月、9–10月","highlight":"Patricia Urquiola 将旧银行总部改造成白色轻盈的当代空间，空中廊桥入口","lat":41.3913,"lng":2.1667},{"zh":"科莫湖文华东方酒店","en":"Mandarin Oriental, Lago di Como","group":"独立奢牌","brand":"Mandarin Oriental 文华东方","designer":"Eric Egan","address":"Via Enrico Caronti 69, 22020 Blevio CO","city":"科莫湖","country":"意大利","region":"欧洲","season":"5–6月、9月","highlight":"19世纪罗卡布鲁纳别墅与植物园，悬浮于湖面的无边泳池","lat":45.8487,"lng":9.108},{"zh":"贝梦德奇普里亚尼酒店","en":"Cipriani, A Belmond Hotel, Venice","group":"独立奢牌","brand":"Belmond 贝梦德","designer":"Peter Marino (翻新)","address":"Giudecca 10, 30133 Venezia","city":"威尼斯","country":"意大利","region":"欧洲","season":"4–6月、9–10月","highlight":"朱代卡岛尖的隐世花园与奥运标准海水泳池，隔潟湖对望圣马可","lat":45.4266,"lng":12.3437},{"zh":"贝梦德卡鲁索酒店","en":"Caruso, A Belmond Hotel, Amalfi Coast","group":"独立奢牌","brand":"Belmond 贝梦德","designer":"Federico Forquet","address":"Piazza San Giovanni del Toro 2, 84010 Ravello SA","city":"拉韦洛","country":"意大利","region":"欧洲","season":"5–6月、9月","highlight":"11世纪悬崖宫殿，无边泳池悬于阿马尔菲海岸350米高空","lat":40.6523,"lng":14.6127},{"zh":"贝梦德斯普伦迪多酒店","en":"Splendido, A Belmond Hotel, Portofino","group":"独立奢牌","brand":"Belmond 贝梦德","designer":"Martin Brudnizki (翻新)","address":"Salita Baratta 16, 16034 Portofino GE","city":"波托菲诺","country":"意大利","region":"欧洲","season":"5–6月、9月","highlight":"16世纪修道院改建，层叠花园露台俯瞰波托菲诺港湾","lat":44.3064,"lng":9.21},{"zh":"巴黎白马庄园","en":"Cheval Blanc Paris","group":"独立奢牌","brand":"Cheval Blanc 白马庄园","designer":"Peter Marino; Edouard François","address":"8 Quai du Louvre, 75001 Paris","city":"巴黎","country":"法国","region":"欧洲","season":"4–6月、9–10月","highlight":"莎玛丽丹百货装饰艺术立面之后，Peter Marino 的当代法式奢华直面塞纳河","lat":48.8587,"lng":2.3422},{"zh":"白马庄园伦德利岛","en":"Cheval Blanc Randheli","group":"独立奢牌","brand":"Cheval Blanc 白马庄园","designer":"Jean-Michel Gathy (Denniston)","address":"Randheli Island, Noonu Atoll, Maldives","city":"诺努环礁","country":"马尔代夫","region":"海岛","season":"12月–次年4月","highlight":"7米挑高的教堂式别墅与巨型转轴门，Gathy 的海岛巅峰之作","lat":5.692,"lng":73.3409},{"zh":"香港半岛酒店","en":"The Peninsula Hong Kong","group":"独立奢牌","brand":"The Peninsula 半岛","designer":"1928年历史建筑; Rocco Design (1994年塔楼)","address":"Salisbury Road, Tsim Sha Tsui, Kowloon","city":"香港","country":"中国","region":"东亚","season":"10–12月、3–4月","highlight":"“远东贵妇”的新古典主义大堂与劳斯莱斯车队，殖民时代的仪式感","lat":22.2951,"lng":114.1718},{"zh":"虹夕诺雅京都","en":"HOSHINOYA Kyoto","group":"独立奢牌","brand":"Hoshinoya 虹夕诺雅","designer":"Rie Azuma; Hiroki Hasegawa","address":"11-2 Arashiyama Genrokuzan-cho, Nishikyo-ku, Kyoto 616-0007","city":"京都","country":"日本","region":"东亚","season":"4月、11月","highlight":"乘舟溯大堰川而入的百年旅宿，京唐纸与枯山水的当代演绎","lat":35.0163,"lng":135.6666},{"zh":"香港奕居","en":"The Upper House","group":"独立奢牌","brand":"Swire 太古酒店","designer":"André Fu","address":"Pacific Place, 88 Queensway, Admiralty, Hong Kong","city":"香港","country":"中国","region":"东亚","season":"10–12月、3–4月","highlight":"André Fu 的成名作，以竹、石灰岩与“向上之旅”定义亚洲当代极简","lat":22.2776,"lng":114.166},{"zh":"北京瑜舍","en":"The Opposite House","group":"独立奢牌","brand":"Swire 太古酒店","designer":"Kengo Kuma","address":"Taikoo Li Sanlitun North, 11 Sanlitun Road, Chaoyang, Beijing 100027","city":"北京","country":"中国","region":"东亚","season":"4–5月、9–10月","highlight":"隈研吾的翠绿玻璃盒子，中庭垂落的不锈钢帘幕与橡木浴桶","lat":39.9362,"lng":116.4485},{"zh":"新加坡嘉佩乐酒店","en":"Capella Singapore","group":"独立奢牌","brand":"Capella 嘉佩乐","designer":"Foster + Partners; Jaya Ibrahim","address":"1 The Knolls, Sentosa Island, Singapore 098297","city":"新加坡","country":"新加坡","region":"东南亚","season":"2–4月","highlight":"Foster 以流线形新翼环抱1880年代殖民军营，层叠泳池没入雨林","lat":1.2493,"lng":103.8242},{"zh":"乌布嘉佩乐酒店","en":"Capella Ubud, Bali","group":"独立奢牌","brand":"Capella 嘉佩乐","designer":"Bill Bensley","address":"Jalan Raya Dalem, Banjar Triwangsa, Keliki, Tegallalang, Gianyar, Bali 80561","city":"乌布","country":"印度尼西亚","region":"东南亚","season":"5–9月","highlight":"未砍一棵树的雨林帐篷营，Bensley 以19世纪欧洲探险者为叙事","lat":-8.4484,"lng":115.2682},{"zh":"唯逸瑞提拉度假村","en":"One&Only Reethi Rah","group":"独立奢牌","brand":"One&Only 唯逸","designer":"Jean-Michel Gathy (Denniston)","address":"Reethi Rah, North Malé Atoll, Maldives","city":"北马累环礁","country":"马尔代夫","region":"海岛","season":"12月–次年4月","highlight":"6公里海岸线的章鱼形岛屿，巨型茅草顶别墅各拥私属沙滩","lat":4.5145,"lng":73.3703},{"zh":"索尼娃芙西","en":"Soneva Fushi","group":"独立奢牌","brand":"Soneva 索尼娃","designer":"Eva Malmström Shivdasani","address":"Kunfunadhoo Island, Baa Atoll, Maldives","city":"芭环礁","country":"马尔代夫","region":"海岛","season":"12月–次年4月","highlight":"“赤脚奢华”的发源地，回收木材搭建的丛林树屋与露天浴室","lat":5.1117,"lng":73.0783},{"zh":"卓美亚帆船酒店","en":"Burj Al Arab Jumeirah","group":"独立奢牌","brand":"Jumeirah 卓美亚","designer":"Tom Wright (Atkins); Khuan Chew (KCA)","address":"Jumeirah Street, Umm Suqeim 3, Dubai","city":"迪拜","country":"阿联酋","region":"中东","season":"11月–次年3月","highlight":"人工岛上的风帆造型地标，180米金箔中庭是极繁主义的极致","lat":25.1412,"lng":55.1853},{"zh":"马斯喀特祺邸酒店","en":"The Chedi Muscat","group":"独立奢牌","brand":"GHM","designer":"Jean-Michel Gathy (Denniston)","address":"North Ghubra 32, Way No. 3215, Street No. 46, Muscat","city":"马斯喀特","country":"阿曼","region":"中东","season":"10月–次年4月","highlight":"阿曼传统建筑的极简转译，103米长泳池与对称水庭","lat":23.6024,"lng":58.3993},{"zh":"倍乐生之家","en":"Benesse House","group":"独立奢牌","brand":"Benesse Art Site 倍乐生","designer":"Tadao Ando","address":"Gotanji, Naoshima, Kagawa 761-3110","city":"直岛","country":"日本","region":"东亚","season":"4–5月、10–11月","highlight":"安藤忠雄的清水混凝土美术馆酒店，与濑户内海和当代艺术同眠","lat":34.4469,"lng":133.9936},{"zh":"达泰兰卡威","en":"The Datai Langkawi","group":"独立奢牌","brand":"The Datai 达泰","designer":"Kerry Hill Architects; Didier Lefort","address":"Jalan Teluk Datai, 07000 Langkawi, Kedah","city":"兰卡威","country":"马来西亚","region":"东南亚","season":"12月–次年4月","highlight":"Kerry Hill 把建筑退入千万年雨林，被视为热带现代主义的教科书","lat":6.427,"lng":99.67},{"zh":"曼谷素可泰酒店","en":"The Sukhothai Bangkok","group":"独立奢牌","brand":"Sukhothai 素可泰","designer":"Kerry Hill Architects; Ed Tuttle","address":"13/3 South Sathorn Road, Thung Maha Mek, Sathorn, Bangkok 10120","city":"曼谷","country":"泰国","region":"东南亚","season":"11月–次年2月","highlight":"红砖佛塔倒映于莲池水院，泰式古典与现代主义的平衡","lat":13.7235,"lng":100.541},{"zh":"暹罗酒店","en":"The Siam","group":"独立奢牌","brand":"The Siam 暹罗","designer":"Bill Bensley","address":"3/2 Thanon Khao, Vachirapayabal, Dusit, Bangkok 10300","city":"曼谷","country":"泰国","region":"东南亚","season":"11月–次年2月","highlight":"黑白装饰艺术风的河畔府邸，Bensley 以古董收藏堆叠出私人博物馆","lat":13.782,"lng":100.506},{"zh":"波斯特牧场酒店","en":"Post Ranch Inn","group":"独立奢牌","brand":"Post Ranch Inn","designer":"Mickey Muennig","address":"47900 Highway 1, Big Sur, CA 93920","city":"大苏尔","country":"美国","region":"北美","season":"4–6月、9–10月","highlight":"有机建筑代表作，覆草屋顶与耐候钢小屋悬于太平洋断崖之上","lat":36.23,"lng":-121.7725},{"zh":"福戈岛酒店","en":"Fogo Island Inn","group":"独立奢牌","brand":"Fogo Island Inn","designer":"Todd Saunders","address":"210 Main Road, Joe Batt's Arm, NL A0G 2X0","city":"福戈岛","country":"加拿大","region":"北美","season":"6–9月","highlight":"高脚支撑的X形白色体量立于北大西洋礁岩，渔村木构传统的当代回响","lat":49.7305,"lng":-54.1783},{"zh":"伦敦凯莱奇酒店","en":"Claridge's","group":"独立奢牌","brand":"Maybourne 梅宝尼","designer":"Basil Ionides; Guy Oliver; André Fu","address":"Brook Street, Mayfair, London W1K 4HR","city":"伦敦","country":"英国","region":"欧洲","season":"5–9月","highlight":"装饰艺术的活化石，黑白棋盘格大堂与 Dale Chihuly 吊灯","lat":51.5125,"lng":-0.1478},{"zh":"米兰宝格丽酒店","en":"Bulgari Hotel Milano","group":"万豪系","brand":"Bulgari 宝格丽","designer":"Antonio Citterio Patricia Viel (ACPV)","address":"Via Privata Fratelli Gabba 7b, 20121 Milano","city":"米兰","country":"意大利","region":"欧洲","season":"4–6月、9–10月","highlight":"宝格丽酒店开山之作，18世纪宫殿与4000平米私家花园中的黑色极简","lat":45.4703,"lng":9.1897},{"zh":"巴厘岛宝格丽度假村","en":"Bulgari Resort Bali","group":"万豪系","brand":"Bulgari 宝格丽","designer":"Antonio Citterio Patricia Viel (ACPV)","address":"Jalan Goa Lempeh, Banjar Dinas Kangin, Uluwatu, Bali 80364","city":"乌鲁瓦图","country":"印度尼西亚","region":"东南亚","season":"5–9月","highlight":"150米悬崖之上，火山岩、茅草与意式线条的精密结合","lat":-8.8442,"lng":115.121},{"zh":"北京宝格丽酒店","en":"Bulgari Hotel Beijing","group":"万豪系","brand":"Bulgari 宝格丽","designer":"Antonio Citterio Patricia Viel (ACPV)","address":"Building 2, Courtyard 8, Xinyuan South Road, Chaoyang, Beijing 100027","city":"北京","country":"中国","region":"东亚","season":"4–5月、9–10月","highlight":"亮马河畔的意式花园，青铜格栅立面与黑色花岗岩大堂","lat":39.9465,"lng":116.4516},{"zh":"上海宝格丽酒店","en":"Bulgari Hotel Shanghai","group":"万豪系","brand":"Bulgari 宝格丽","designer":"Antonio Citterio Patricia Viel (ACPV)","address":"33 North Henan Road, Jing'an, Shanghai 200085","city":"上海","country":"中国","region":"东亚","season":"4–5月、10–11月","highlight":"当代塔楼与1916年上海总商会旧址相对，47层酒吧俯瞰外滩","lat":31.2455,"lng":121.4778},{"zh":"巴黎宝格丽酒店","en":"Bulgari Hotel Paris","group":"万豪系","brand":"Bulgari 宝格丽","designer":"Antonio Citterio Patricia Viel (ACPV)","address":"30 Avenue George V, 75008 Paris","city":"巴黎","country":"法国","region":"欧洲","season":"4–6月、9–10月","highlight":"乔治五世大道上的石灰岩立面，欧亚木、漆面与丝绸的意法混血","lat":48.8692,"lng":2.3012},{"zh":"迪拜宝格丽度假村","en":"Bulgari Resort Dubai","group":"万豪系","brand":"Bulgari 宝格丽","designer":"Antonio Citterio Patricia Viel (ACPV)","address":"Jumeira Bay Island, Jumeirah 2, Dubai","city":"迪拜","country":"阿联酋","region":"中东","season":"11月–次年3月","highlight":"海马形人工岛上的地中海村落，珊瑚纹白色格栅遮阳立面","lat":25.211,"lng":55.2347},{"zh":"东京宝格丽酒店","en":"Bulgari Hotel Tokyo","group":"万豪系","brand":"Bulgari 宝格丽","designer":"Antonio Citterio Patricia Viel (ACPV)","address":"Tokyo Midtown Yaesu, 2-2-1 Yaesu, Chuo-ku, Tokyo 104-0028","city":"东京","country":"日本","region":"东亚","season":"3–5月、10–12月","highlight":"东京站前40层以上的意式客厅，藏红色织物与日本工艺对话","lat":35.6793,"lng":139.769},{"zh":"罗马宝格丽酒店","en":"Bulgari Hotel Roma","group":"万豪系","brand":"Bulgari 宝格丽","designer":"Antonio Citterio Patricia Viel (ACPV)","address":"Piazza Augusto Imperatore 10, 00186 Roma","city":"罗马","country":"意大利","region":"欧洲","season":"4–6月、9–10月","highlight":"1930年代理性主义建筑，面对奥古斯都陵墓，品牌归乡之作","lat":41.9062,"lng":12.476},{"zh":"普拉湾丽思卡尔顿隐世酒店","en":"Phulay Bay, a Ritz-Carlton Reserve","group":"万豪系","brand":"Ritz-Carlton Reserve 丽思卡尔顿隐世","designer":"Lek Bunnag","address":"111 Moo 3, Nongthalay, Muang, Krabi 81180","city":"甲米","country":"泰国","region":"东南亚","season":"11月–次年4月","highlight":"Lek Bunnag 的紫色泰式宫殿，烛光水庭入口正对安达曼海石灰岩群岛","lat":8.0856,"lng":98.7442},{"zh":"曼达帕丽思卡尔顿隐世酒店","en":"Mandapa, a Ritz-Carlton Reserve","group":"万豪系","brand":"Ritz-Carlton Reserve 丽思卡尔顿隐世","designer":"Jeffrey Wilkes (DesignWilkes)","address":"Jalan Kedewatan, Banjar Kedewatan, Ubud, Gianyar, Bali 80571","city":"乌布","country":"印度尼西亚","region":"东南亚","season":"5–9月","highlight":"以巴厘村落为蓝本，稻田、神庙与别墅沿阿勇河谷层层下降","lat":-8.4858,"lng":115.2439},{"zh":"多拉多海滩丽思卡尔顿隐世酒店","en":"Dorado Beach, a Ritz-Carlton Reserve","group":"万豪系","brand":"Ritz-Carlton Reserve 丽思卡尔顿隐世","designer":"SB Architects; Champalimaud Design","address":"100 Dorado Beach Drive, Dorado, Puerto Rico 00646","city":"多拉多","country":"波多黎各（美国）","region":"海岛","season":"12月–次年4月","highlight":"洛克菲勒旧庄园上的低密度海滨建筑，树屋水疗藏于古榕之间","lat":18.4754,"lng":-66.3007},{"zh":"努居玛丽思卡尔顿隐世酒店","en":"Nujuma, a Ritz-Carlton Reserve","group":"万豪系","brand":"Ritz-Carlton Reserve 丽思卡尔顿隐世","designer":"Foster + Partners","address":"Ummahat Islands, The Red Sea, Saudi Arabia","city":"红海","country":"沙特阿拉伯","region":"中东","season":"10月–次年4月","highlight":"Foster + Partners 的贝壳形水上别墅，环绕红海原始珊瑚岛","lat":25.5332,"lng":36.7569},{"zh":"京都丽思卡尔顿酒店","en":"The Ritz-Carlton, Kyoto","group":"万豪系","brand":"Ritz-Carlton 丽思卡尔顿","designer":"Peter Remedios (Remedios Studio); Nikken Sekkei","address":"Kamogawa Nijo-Ohashi Hotori, Nakagyo-ku, Kyoto 604-0902","city":"京都","country":"日本","region":"东亚","season":"4月、11月","highlight":"鸭川畔的低层明治町屋意象，七宝纹格栅与四段瀑布庭园","lat":35.0138,"lng":135.7712},{"zh":"马尔代夫丽思卡尔顿法理群岛","en":"The Ritz-Carlton Maldives, Fari Islands","group":"万豪系","brand":"Ritz-Carlton 丽思卡尔顿","designer":"Kerry Hill Architects","address":"Fari Islands, North Malé Atoll, Maldives","city":"北马累环礁","country":"马尔代夫","region":"海岛","season":"12月–次年4月","highlight":"Kerry Hill Architects 以“圆”为母题的极简水屋与环形水疗","lat":4.6042,"lng":73.5805},{"zh":"东京虎之门艾迪逊酒店","en":"The Tokyo EDITION, Toranomon","group":"万豪系","brand":"EDITION 艾迪逊","designer":"Kengo Kuma; Ian Schrager","address":"4-1-1 Toranomon, Minato-ku, Tokyo 105-0001","city":"东京","country":"日本","region":"东亚","season":"3–5月、10–12月","highlight":"隈研吾与 Ian Schrager 联手，31层丛林般的绿植大堂直面东京塔","lat":35.6642,"lng":139.7447},{"zh":"上海艾迪逊酒店","en":"The Shanghai EDITION","group":"万豪系","brand":"EDITION 艾迪逊","designer":"Ian Schrager; Neri&Hu","address":"199 Nanjing East Road, Huangpu, Shanghai 200001","city":"上海","country":"中国","region":"东亚","season":"4–5月、10–11月","highlight":"1929年装饰艺术的华东电力大楼与新塔楼相连，屋顶花园正对陆家嘴","lat":31.2396,"lng":121.4814},{"zh":"伦敦艾迪逊酒店","en":"The London EDITION","group":"万豪系","brand":"EDITION 艾迪逊","designer":"Ian Schrager; Yabu Pushelberg","address":"10 Berners Street, London W1T 3NP","city":"伦敦","country":"英国","region":"欧洲","season":"5–9月","highlight":"爱德华时代的石膏穹顶下悬挂 Ingo Maurer 银色巨蛋灯","lat":51.5167,"lng":-0.1362},{"zh":"马德里艾迪逊酒店","en":"The Madrid EDITION","group":"万豪系","brand":"EDITION 艾迪逊","designer":"John Pawson; François Champsaur","address":"Plaza de Celenque 2, 28013 Madrid","city":"马德里","country":"西班牙","region":"欧洲","season":"4–6月、9–10月","highlight":"John Pawson 的白色螺旋楼梯与巴洛克石门，极简与古典并置","lat":40.4183,"lng":-3.7062},{"zh":"西好莱坞艾迪逊酒店","en":"The West Hollywood EDITION","group":"万豪系","brand":"EDITION 艾迪逊","designer":"John Pawson; Ian Schrager","address":"9040 West Sunset Boulevard, West Hollywood, CA 90069","city":"洛杉矶","country":"美国","region":"北美","season":"3–5月、9–11月","highlight":"John Pawson 以洞石与西伯利亚落叶松营造的日落大道静修所","lat":34.0903,"lng":-118.3893},{"zh":"罗马瑞吉酒店","en":"The St. Regis Rome","group":"万豪系","brand":"St. Regis 瑞吉","designer":"Pierre-Yves Rochon (翻新)","address":"Via Vittorio Emanuele Orlando 3, 00185 Roma","city":"罗马","country":"意大利","region":"欧洲","season":"4–6月、9–10月","highlight":"1894年 César Ritz 创办的宫殿酒店，Rochon 翻新后的浅色帝政风","lat":41.9043,"lng":12.4947},{"zh":"马尔代夫瑞吉沃姆利度假村","en":"The St. Regis Maldives Vommuli Resort","group":"万豪系","brand":"St. Regis 瑞吉","designer":"WOW Architects (Wong Chiu Man)","address":"Vommuli Island, Dhaalu Atoll, Maldives","city":"达鲁环礁","country":"马尔代夫","region":"海岛","season":"12月–次年4月","highlight":"鲸鲨形酒吧、龙虾形水疗与蝠鲼形水屋，仿生建筑的海岛实验","lat":2.9115,"lng":72.866},{"zh":"威尼斯格瑞提皇宫酒店","en":"The Gritti Palace, a Luxury Collection Hotel","group":"万豪系","brand":"Luxury Collection 豪华精选","designer":"Chuck Chewning (Donghia)","address":"Campo Santa Maria del Giglio 2467, 30124 Venezia","city":"威尼斯","country":"意大利","region":"欧洲","season":"4–6月、9–10月","highlight":"1475年总督府邸，Rubelli 丝绒与穆拉诺玻璃铺陈大运河畔的威尼斯古典","lat":45.4316,"lng":12.3329},{"zh":"卡拉迪沃尔佩酒店","en":"Hotel Cala di Volpe, a Luxury Collection Hotel","group":"万豪系","brand":"Luxury Collection 豪华精选","designer":"Jacques Couëlle; Moinard Bétaille (翻新)","address":"Costa Smeralda, 07020 Porto Cervo SS","city":"撒丁岛","country":"意大利","region":"海岛","season":"6月、9月","highlight":"Jacques Couëlle 手塑般的雕塑建筑，翡翠海岸渔村的理想化重构","lat":41.086,"lng":9.5385},{"zh":"京都三井酒店","en":"HOTEL THE MITSUI KYOTO, a Luxury Collection Hotel & Spa","group":"万豪系","brand":"Luxury Collection 豪华精选","designer":"André Fu; Akira Kuryu","address":"284 Nijoaburanokoji-cho, Nakagyo-ku, Kyoto 604-0051","city":"京都","country":"日本","region":"东亚","season":"4月、11月","highlight":"三井家旧邸的300年梶井宫门之后，André Fu 的温泉水庭正对二条城","lat":35.0139,"lng":135.7525},{"zh":"东京柏悦酒店","en":"Park Hyatt Tokyo","group":"凯悦系","brand":"Park Hyatt 柏悦","designer":"Kenzo Tange; John Morford","address":"3-7-1-2 Nishi-Shinjuku, Shinjuku-ku, Tokyo 163-1055","city":"东京","country":"日本","region":"东亚","season":"3–5月、10–12月","highlight":"丹下健三三连塔顶端的玻璃金字塔，《迷失东京》的纽约酒吧","lat":35.6856,"lng":139.6907},{"zh":"京都柏悦酒店","en":"Park Hyatt Kyoto","group":"凯悦系","brand":"Park Hyatt 柏悦","designer":"Tony Chi; Takenaka Corporation","address":"360 Kodaiji Masuya-cho, Higashiyama-ku, Kyoto 605-0826","city":"京都","country":"日本","region":"东亚","season":"4月、11月","highlight":"与百年料亭山荘京大和共生的低层屋檐群，八坂塔如画入窗","lat":34.9987,"lng":135.7808},{"zh":"上海柏悦酒店","en":"Park Hyatt Shanghai","group":"凯悦系","brand":"Park Hyatt 柏悦","designer":"Tony Chi; KPF","address":"100 Century Avenue, Pudong, Shanghai 200120","city":"上海","country":"中国","region":"东亚","season":"4–5月、10–11月","highlight":"环球金融中心79–93层，Tony Chi 的“空中中式宅邸”","lat":31.2363,"lng":121.503},{"zh":"巴黎旺多姆柏悦酒店","en":"Park Hyatt Paris-Vendôme","group":"凯悦系","brand":"Park Hyatt 柏悦","designer":"Ed Tuttle","address":"5 Rue de la Paix, 75002 Paris","city":"巴黎","country":"法国","region":"欧洲","season":"4–6月、9–10月","highlight":"Ed Tuttle 在奥斯曼建筑内注入桃花心木、石灰岩与金色的当代古典","lat":48.8692,"lng":2.3312},{"zh":"米兰柏悦酒店","en":"Park Hyatt Milano","group":"凯悦系","brand":"Park Hyatt 柏悦","designer":"Ed Tuttle","address":"Via Tommaso Grossi 1, 20121 Milano","city":"米兰","country":"意大利","region":"欧洲","season":"4–6月、9–10月","highlight":"紧邻埃马努埃莱二世长廊，9米玻璃穹顶下的洞石大厅","lat":45.4657,"lng":9.1893},{"zh":"纽约柏悦酒店","en":"Park Hyatt New York","group":"凯悦系","brand":"Park Hyatt 柏悦","designer":"Christian de Portzamparc; Yabu Pushelberg","address":"153 West 57th Street, New York, NY 10019","city":"纽约","country":"美国","region":"北美","season":"4–6月、9–11月","highlight":"普利兹克奖得主 Portzamparc 的 One57 塔楼，卡内基音乐厅对面的空中泳池","lat":40.7653,"lng":-73.9791},{"zh":"曼谷柏悦酒店","en":"Park Hyatt Bangkok","group":"凯悦系","brand":"Park Hyatt 柏悦","designer":"AL_A (Amanda Levete); Yabu Pushelberg","address":"Central Embassy, 88 Wireless Road, Lumpini, Pathumwan, Bangkok 10330","city":"曼谷","country":"泰国","region":"东南亚","season":"11月–次年2月","highlight":"铝瓦包覆的莫比乌斯扭转塔楼，取意泰式传统纹样","lat":13.7437,"lng":100.5466},{"zh":"暹粒柏悦酒店","en":"Park Hyatt Siem Reap","group":"凯悦系","brand":"Park Hyatt 柏悦","designer":"Bill Bensley","address":"Sivutha Boulevard, Siem Reap","city":"暹粒","country":"柬埔寨","region":"东南亚","season":"11月–次年3月","highlight":"Bensley 的高棉装饰艺术，百年菩提树庭院与粉彩拱廊","lat":13.3584,"lng":103.8539},{"zh":"马尔代夫柏悦哈达哈","en":"Park Hyatt Maldives Hadahaa","group":"凯悦系","brand":"Park Hyatt 柏悦","designer":"SCDA Architects (Chan Soo Khian)","address":"Hadahaa, North Huvadhoo (Gaafu Alifu) Atoll, Maldives","city":"北胡瓦杜环礁","country":"马尔代夫","region":"海岛","season":"12月–次年4月","highlight":"SCDA 以倒置多尼船肋骨为结构母题的现代主义海岛建筑","lat":0.5061,"lng":73.4538},{"zh":"三亚太阳湾柏悦酒店","en":"Park Hyatt Sanya Sunny Bay Resort","group":"凯悦系","brand":"Park Hyatt 柏悦","designer":"Jean-Michel Gathy (Denniston)","address":"5 Sunny Bay Road, Yalong Bay, Sanya, Hainan 572000","city":"三亚","country":"中国","region":"东亚","season":"11月–次年3月","highlight":"六座石质门楼般的体量立于水院之上，Gathy 的“当代宫殿”","lat":18.1907,"lng":109.6061},{"zh":"乌鲁瓦图阿丽拉别墅酒店","en":"Alila Villas Uluwatu","group":"凯悦系","brand":"Alila 阿丽拉","designer":"WOHA","address":"Jalan Belimbing Sari, Banjar Tambiyak, Pecatu, Bali 80364","city":"乌鲁瓦图","country":"印度尼西亚","region":"东南亚","season":"5–9月","highlight":"WOHA 的可持续建筑典范，悬挑于断崖外的木格栅鸟笼凉亭","lat":-8.8442,"lng":115.1359},{"zh":"阳朔糖舍阿丽拉酒店","en":"Alila Yangshuo","group":"凯悦系","brand":"Alila 阿丽拉","designer":"Vector Architects (董功 Dong Gong); 琚宾 Ju Bin","address":"102 Dongling Road, Yangshuo, Guilin, Guangxi 541900","city":"阳朔","country":"中国","region":"东亚","season":"4–5月、9–11月","highlight":"1960年代老糖厂改造，镂空砌块新楼与桁架泳池回应喀斯特峰林","lat":24.762,"lng":110.447},{"zh":"绿山阿丽拉酒店","en":"Alila Jabal Akhdar","group":"凯悦系","brand":"Alila 阿丽拉","designer":"Atelier Pod","address":"Plot No. 4, Al Roose, Jabal Al Akhdar, Nizwa","city":"绿山","country":"阿曼","region":"中东","season":"10月–次年4月","highlight":"海拔2000米峡谷边缘，就地取石垒砌的阿曼山地堡垒","lat":23.1418,"lng":57.5362},{"zh":"大苏尔文塔纳阿丽拉酒店","en":"Alila Ventana Big Sur","group":"凯悦系","brand":"Alila 阿丽拉","designer":"Kipp Stewart","address":"48123 Highway 1, Big Sur, CA 93920","city":"大苏尔","country":"美国","region":"北美","season":"4–6月、9–10月","highlight":"隐于红杉林的雪松木屋群，1970年代加州自然主义的延续","lat":36.229,"lng":-121.7607},{"zh":"东京虎之门之丘安达仕酒店","en":"Andaz Tokyo Toranomon Hills","group":"凯悦系","brand":"Andaz 安达仕","designer":"Tony Chi; Shinichiro Ogata (Simplicity)","address":"1-23-4 Toranomon, Minato-ku, Tokyo 105-0001","city":"东京","country":"日本","region":"东亚","season":"3–5月、10–12月","highlight":"Tony Chi 与绪方慎一郎以和纸、胡桃木演绎当代和风，屋顶酒吧见皇居","lat":35.6668,"lng":139.7497},{"zh":"阿姆斯特丹王子运河安达仕酒店","en":"Andaz Amsterdam Prinsengracht","group":"凯悦系","brand":"Andaz 安达仕","designer":"Marcel Wanders","address":"Prinsengracht 587, 1016 HT Amsterdam","city":"阿姆斯特丹","country":"荷兰","region":"欧洲","season":"4–5月、9月","highlight":"Marcel Wanders 在旧图书馆里上演的“爱丽丝梦游荷兰黄金时代”","lat":52.3687,"lng":4.8838},{"zh":"上海外滩华尔道夫酒店","en":"Waldorf Astoria Shanghai on the Bund","group":"希尔顿系","brand":"Waldorf Astoria 华尔道夫","designer":"B.H. Tarrant (1910年上海总会); HBA","address":"2 Zhongshan Dong Yi Road, Huangpu, Shanghai 200002","city":"上海","country":"中国","region":"东亚","season":"4–5月、10–11月","highlight":"外滩2号新古典主义上海总会旧址，34米传奇长吧原样复原","lat":31.2358,"lng":121.4865},{"zh":"北京华尔道夫酒店","en":"Waldorf Astoria Beijing","group":"希尔顿系","brand":"Waldorf Astoria 华尔道夫","designer":"Adrian Smith + Gordon Gill; Yabu Pushelberg","address":"5-15 Jinyu Hutong, Dongcheng, Beijing 100006","city":"北京","country":"中国","region":"东亚","season":"4–5月、9–10月","highlight":"青铜幕墙塔楼随岁月氧化变色，另藏一座当代四合院","lat":39.9146,"lng":116.4078},{"zh":"曼谷华尔道夫酒店","en":"Waldorf Astoria Bangkok","group":"希尔顿系","brand":"Waldorf Astoria 华尔道夫","designer":"André Fu (AFSO); Gensler","address":"151 Ratchadamri Road, Lumpini, Pathumwan, Bangkok 10330","city":"曼谷","country":"泰国","region":"东南亚","season":"11月–次年2月","highlight":"木兰花瓣形塔楼内，André Fu 将泰式舞者手势化为铜质屏风曲线","lat":13.7417,"lng":100.5403},{"zh":"大阪华尔道夫酒店","en":"Waldorf Astoria Osaka","group":"希尔顿系","brand":"Waldorf Astoria 华尔道夫","designer":"André Fu (AFSO)","address":"Grand Green Osaka South Building, 5-54 Ofukacho, Kita-ku, Osaka 530-0011","city":"大阪","country":"日本","region":"东亚","season":"3–5月、10–12月","highlight":"André Fu 以装饰艺术融合日本木工，孔雀巷长廊致敬纽约原店","lat":34.7028,"lng":135.4915},{"zh":"阿姆斯特丹华尔道夫酒店","en":"Waldorf Astoria Amsterdam","group":"希尔顿系","brand":"Waldorf Astoria 华尔道夫","designer":"GA Design","address":"Herengracht 542-556, 1017 CG Amsterdam","city":"阿姆斯特丹","country":"荷兰","region":"欧洲","season":"4–5月、9月","highlight":"绅士运河畔六座17世纪运河豪宅相连，Daniel Marot 设计的大楼梯","lat":52.3654,"lng":4.8975},{"zh":"罗马卡瓦利耶里华尔道夫酒店","en":"Rome Cavalieri, A Waldorf Astoria Hotel","group":"希尔顿系","brand":"Waldorf Astoria 华尔道夫","designer":"Ugo Luccichenti; Emilio Pifferi; Alberto Ressa","address":"Via Alberto Cadlolo 101, 00136 Roma","city":"罗马","country":"意大利","region":"欧洲","season":"4–6月、9–10月","highlight":"蒙特马里奥山顶的现代主义体量，馆藏提埃波罗真迹的酒店美术馆","lat":41.9193,"lng":12.4467},{"zh":"纽约华尔道夫酒店","en":"Waldorf Astoria New York","group":"希尔顿系","brand":"Waldorf Astoria 华尔道夫","designer":"Schultze & Weaver; SOM; Pierre-Yves Rochon","address":"301 Park Avenue, New York, NY 10022","city":"纽约","country":"美国","region":"北美","season":"4–6月、9–11月","highlight":"1931年装饰艺术地标历经多年修复重开，孔雀巷与世博会座钟回归","lat":40.7565,"lng":-73.9738},{"zh":"比佛利山华尔道夫酒店","en":"Waldorf Astoria Beverly Hills","group":"希尔顿系","brand":"Waldorf Astoria 华尔道夫","designer":"Pierre-Yves Rochon; Gensler","address":"9850 Wilshire Boulevard, Beverly Hills, CA 90210","city":"洛杉矶","country":"美国","region":"北美","season":"3–5月、9–11月","highlight":"Rochon 的好莱坞流线摩登风，Lalique 水晶与屋顶泳池","lat":34.0668,"lng":-118.4128},{"zh":"耶路撒冷华尔道夫酒店","en":"Waldorf Astoria Jerusalem","group":"希尔顿系","brand":"Waldorf Astoria 华尔道夫","designer":"Yehuda Feigin; Sinan Kafadar","address":"26-28 Gershon Agron Street, Jerusalem 9419008","city":"耶路撒冷","country":"以色列","region":"中东","season":"3–5月、9–11月","highlight":"1929年宫殿酒店的希腊罗马、哥特与奥斯曼折衷立面，内藏玻璃顶中庭","lat":31.7772,"lng":35.2217},{"zh":"京都翠岚 ROKU KYOTO","en":"ROKU KYOTO, LXR Hotels & Resorts","group":"希尔顿系","brand":"LXR","designer":"BLINK Design Group","address":"44-1 Kinugasa Kagamiishi-cho, Kita-ku, Kyoto 603-8451","city":"京都","country":"日本","region":"东亚","season":"4月、11月","highlight":"鹰峰三山环抱的光悦艺术村旧地，天神川穿行的温泉泳池","lat":35.0477,"lng":135.7346},{"zh":"马尔代夫伦格里岛康莱德酒店","en":"Conrad Maldives Rangali Island","group":"希尔顿系","brand":"Conrad 康莱德","designer":"Yuji Yamazaki (The Muraka); M.J. Murphy (Ithaa)","address":"Rangali Island, South Ari Atoll 20077, Maldives","city":"南阿里环礁","country":"马尔代夫","region":"海岛","season":"12月–次年4月","highlight":"全球首座海底餐厅 Ithaa 与海底别墅 The Muraka，把建筑沉入珊瑚礁","lat":3.6176,"lng":72.7233},{"zh":"东京站大酒店","en":"The Tokyo Station Hotel","group":"希尔顿系","brand":"SLH","designer":"Tatsuno Kingo 辰野金吾 (1914); Richmond International","address":"1-9-1 Marunouchi, Chiyoda-ku, Tokyo 100-0005","city":"东京","country":"日本","region":"东亚","season":"3–5月、10–12月","highlight":"辰野金吾红砖车站内的百年酒店，复原的穹顶浮雕下入眠","lat":35.6812,"lng":139.766},{"zh":"普吉岛奇玛拉酒店","en":"Keemala","group":"希尔顿系","brand":"SLH","designer":"Space Architects (Pisit Aongskultong)","address":"10/88 Moo 6, Nakasud Road, Kamala, Kathu, Phuket 83150","city":"普吉岛","country":"泰国","region":"东南亚","season":"11月–次年4月","highlight":"雨林山坡上的鸟巢别墅与陶土屋，以四个虚构部落为叙事的童话建筑","lat":7.9432,"lng":98.2789},{"zh":"六善兹吉湾","en":"Six Senses Zighy Bay","group":"洲际/雅高系","brand":"Six Senses 六善","designer":"Six Senses 设计团队","address":"Zighy Bay, Musandam Peninsula, Dibba 800","city":"穆桑代姆","country":"阿曼","region":"中东","season":"10月–次年4月","highlight":"哈杰尔山与阿曼湾之间的石砌渔村式别墅，可乘滑翔伞抵达","lat":25.71,"lng":56.2727},{"zh":"六善宁凡湾","en":"Six Senses Ninh Van Bay","group":"洲际/雅高系","brand":"Six Senses 六善","designer":"Six Senses 设计团队","address":"Ninh Van Bay, Ninh Hoa, Khanh Hoa","city":"芽庄","country":"越南","region":"东南亚","season":"2–8月","highlight":"别墅直接架在巨型花岗岩之间，岩石即泳池壁","lat":12.3593,"lng":109.2777},{"zh":"六善昆岛","en":"Six Senses Con Dao","group":"洲际/雅高系","brand":"Six Senses 六善","designer":"AW² (Reda Amalou; Stéphanie Ledoux)","address":"Dat Doc Beach, Con Dao, Ba Ria-Vung Tau","city":"昆岛","country":"越南","region":"东南亚","season":"2–5月","highlight":"AW² 以越南渔村集市为原型的柚木格栅当代村落","lat":8.701,"lng":106.6338},{"zh":"六善瑶诺岛","en":"Six Senses Yao Noi","group":"洲际/雅高系","brand":"Six Senses 六善","designer":"Six Senses 设计团队","address":"56 Moo 5, Koh Yao Noi, Phang Nga 82160","city":"攀牙湾","country":"泰国","region":"东南亚","season":"11月–次年4月","highlight":"山顶无边泳池正对攀牙湾喀斯特群岛，茅草木构的鲁滨逊美学","lat":8.1206,"lng":98.6255},{"zh":"六善沙哈鲁特","en":"Six Senses Shaharut","group":"洲际/雅高系","brand":"Six Senses 六善","designer":"Plesner Architects","address":"Shaharut, Arava Valley, Negev","city":"内盖夫沙漠","country":"以色列","region":"中东","season":"3–5月、10–11月","highlight":"就地取材的石灰岩建筑沿悬崖退台，几乎消隐于内盖夫沙漠","lat":29.917,"lng":35.0055},{"zh":"罗马六善酒店","en":"Six Senses Rome","group":"洲际/雅高系","brand":"Six Senses 六善","designer":"Patricia Urquiola","address":"Piazza di San Marcello, 00187 Roma","city":"罗马","country":"意大利","region":"欧洲","season":"4–6月、9–10月","highlight":"Urquiola 以洞石与古罗马灰泥工艺改造15世纪萨尔维亚蒂宫","lat":41.8992,"lng":12.4817},{"zh":"伊维萨六善酒店","en":"Six Senses Ibiza","group":"洲际/雅高系","brand":"Six Senses 六善","designer":"Jonathan Leitersdorf","address":"Camí de sa Torre 71, Portinatx, 07810 Sant Joan de Labritja","city":"伊维萨岛","country":"西班牙","region":"海岛","season":"5–6月、9–10月","highlight":"白色体量沿夏拉卡湾岩岸跌落，巴利阿里群岛首个 BREEAM 认证度假村","lat":39.1108,"lng":1.5078},{"zh":"京都六善酒店","en":"Six Senses Kyoto","group":"洲际/雅高系","brand":"Six Senses 六善","designer":"BLINK Design Group","address":"431 Myohoin Maekawa-cho, Higashiyama-ku, Kyoto 605-0932","city":"京都","country":"日本","region":"东亚","season":"4月、11月","highlight":"以平安时代美学为灵感，围绕中庭的都市疗愈所","lat":34.9893,"lng":135.7752},{"zh":"香港丽晶酒店","en":"Regent Hong Kong","group":"洲际/雅高系","brand":"Regent 丽晶","designer":"Chi Wing Lo 卢志荣","address":"18 Salisbury Road, Tsim Sha Tsui, Kowloon","city":"香港","country":"中国","region":"东亚","season":"10–12月、3–4月","highlight":"卢志荣把维港全景框成画卷，花岗岩浴池与榫卯家具营造静奢","lat":22.2933,"lng":114.1741},{"zh":"戛纳卡尔顿丽晶酒店","en":"Carlton Cannes, a Regent Hotel","group":"洲际/雅高系","brand":"Regent 丽晶","designer":"Charles Dalmas (1913); Tristan Auer (翻新)","address":"58 Boulevard de la Croisette, 06400 Cannes","city":"戛纳","country":"法国","region":"欧洲","season":"5–6月、9月","highlight":"美好年代的双穹顶地标，Tristan Auer 以浅色调重塑蔚蓝海岸宫殿","lat":43.5497,"lng":7.0273},{"zh":"上海佘山世茂洲际酒店（深坑酒店）","en":"InterContinental Shanghai Wonderland","group":"洲际/雅高系","brand":"InterContinental 洲际","designer":"Martin Jochman (JADE+QA); Atkins","address":"5888 Chenhua Road, Songjiang, Shanghai 201602","city":"上海","country":"中国","region":"东亚","season":"4–5月、10–11月","highlight":"沿88米深废弃采石坑岩壁向下建造，含水下客房的工程奇观","lat":31.0606,"lng":121.1497},{"zh":"岘港洲际阳光半岛度假酒店","en":"InterContinental Danang Sun Peninsula Resort","group":"洲际/雅高系","brand":"InterContinental 洲际","designer":"Bill Bensley","address":"Bai Bac, Son Tra Peninsula, Da Nang","city":"岘港","country":"越南","region":"东南亚","season":"3–8月","highlight":"Bensley 的黑白越式寺庙美学，以缆车连接天、空、地、海四层","lat":16.1205,"lng":108.3065},{"zh":"新加坡莱佛士酒店","en":"Raffles Singapore","group":"洲际/雅高系","brand":"Raffles 莱佛士","designer":"Regent Alfred John Bidwell (1899); Alexandra Champalimaud (翻新)","address":"1 Beach Road, Singapore 189673","city":"新加坡","country":"新加坡","region":"东南亚","season":"2–4月","highlight":"白色殖民风建筑的原型，柚木回廊、棕榈庭院与长吧","lat":1.2948,"lng":103.8546},{"zh":"伦敦莱佛士 The OWO 酒店","en":"Raffles London at The OWO","group":"洲际/雅高系","brand":"Raffles 莱佛士","designer":"Thierry Despont; EPR Architects","address":"57 Whitehall, London SW1A 2BX","city":"伦敦","country":"英国","region":"欧洲","season":"5–9月","highlight":"丘吉尔办公过的爱德华巴洛克旧战争部大楼，大理石大楼梯原貌保留","lat":51.5055,"lng":-0.1262},{"zh":"多哈莱佛士酒店","en":"Raffles Doha","group":"洲际/雅高系","brand":"Raffles 莱佛士","designer":"Kling Consult","address":"Katara Towers, Lusail Marina District, Lusail","city":"卢赛尔","country":"卡塔尔","region":"中东","season":"11月–次年3月","highlight":"卡塔尔国徽弯刀造型的新月双塔，全套房配置","lat":25.3901,"lng":51.5318},{"zh":"费尔蒙芳堤娜城堡酒店","en":"Fairmont Le Château Frontenac","group":"洲际/雅高系","brand":"Fairmont 费尔蒙","designer":"Bruce Price (1893)","address":"1 Rue des Carrières, Québec, QC G1R 4P5","city":"魁北克城","country":"加拿大","region":"北美","season":"6–10月、12–2月","highlight":"铜绿尖顶的城堡式铁路酒店，雄踞圣劳伦斯河岬角","lat":46.8119,"lng":-71.2053},{"zh":"河内索菲特传奇大都市酒店","en":"Sofitel Legend Metropole Hanoi","group":"洲际/雅高系","brand":"Sofitel Legend 索菲特传奇","designer":"法属印支殖民建筑 (1901)","address":"15 Ngo Quyen Street, Hoan Kiem, Hanoi","city":"河内","country":"越南","region":"东南亚","season":"10–12月、3–4月","highlight":"白墙绿百叶的法式殖民立面，卓别林、毛姆与格林下榻之所","lat":21.0256,"lng":105.856},{"zh":"普吉岛悦榕庄","en":"Banyan Tree Phuket","group":"洲际/雅高系","brand":"Banyan Tree 悦榕庄","designer":"Ho Kwon Cjan (Architrave)","address":"33, 33/27 Moo 4, Srisoonthorn Road, Cherngtalay, Thalang, Phuket 83110","city":"普吉岛","country":"泰国","region":"东南亚","season":"11月–次年4月","highlight":"废弃锡矿修复为潟湖度假区，全泳池别墅概念的发源地","lat":8.013,"lng":98.2958},{"zh":"埃尔奥拉悦榕庄","en":"Banyan Tree AlUla","group":"洲际/雅高系","brand":"Banyan Tree 悦榕庄","designer":"AW² (Reda Amalou; Stéphanie Ledoux)","address":"Ashar Valley, AlUla 43511","city":"埃尔奥拉","country":"沙特阿拉伯","region":"中东","season":"10月–次年4月","highlight":"AW² 设计的贝都因式帐篷别墅，砂岩峡谷间的岩石泳池","lat":26.7327,"lng":37.8531},{"zh":"京都东山悦榕庄","en":"Banyan Tree Higashiyama Kyoto","group":"洲际/雅高系","brand":"Banyan Tree 悦榕庄","designer":"Kengo Kuma; Yukio Hashimoto","address":"7 Seikanji Ryozan-cho, Higashiyama-ku, Kyoto 605-0861","city":"京都","country":"日本","region":"东亚","season":"4月、11月","highlight":"隈研吾设计，竹林环抱的山坡上设有酒店自有的能舞台","lat":34.9984,"lng":135.7833},{"zh":"马尔代夫瓦宾法鲁悦榕庄","en":"Banyan Tree Vabbinfaru","group":"洲际/雅高系","brand":"Banyan Tree 悦榕庄","designer":"Architrave","address":"Vabbinfaru Island, North Malé Atoll, Maldives","city":"北马累环礁","country":"马尔代夫","region":"海岛","season":"12月–次年4月","highlight":"海螺造型的圆锥茅草别墅，环礁上最早的环保度假村之一","lat":4.3095,"lng":73.4238}];
+const GROUPS = {'独立奢牌':'#d4af37','万豪系':'#e0566f','凯悦系':'#5aa9e6','希尔顿系':'#4fc7a0','洲际/雅高系':'#b08cf0'};
+const REGIONS = ['东亚','东南亚','欧洲','中东','北美','海岛'];
+const CSV_COLS = [['中文名称','zh'],['英文名称','en'],['所属集团','group'],['品牌','brand'],['主创建筑/室内设计师','designer'],['地址','address'],['城市','city'],['国家','country'],['区域','region'],['最佳入住季节','season'],['设计美学亮点','highlight'],['纬度','lat'],['经度','lng']];
+const LS_KEY = 'design-hotel-atlas-v1';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+
+let status = {};
+try { status = JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {}; } catch (e) {}
+let theme = 'dark';
+try { theme = localStorage.getItem(LS_KEY + '-theme') || 'dark'; } catch (e) {}
+const save = () => { try { localStorage.setItem(LS_KEY, JSON.stringify(status)); } catch (e) {} };
+
+HOTELS.forEach((h, i) => { h.id = i; h.key = h.en; h._s = norm([h.zh,h.en,h.group,h.brand,h.designer,h.address,h.city,h.country,h.region,h.highlight].join(' ')); });
+const state = { q:'', groups:new Set(), regions:new Set(), brand:'', status:'' };
+
+/* ---------- map ---------- */
+const map = L.map('map', { zoomControl:false, worldCopyJump:true, minZoom:2, maxZoom:16 }).setView([28, 60], 3);
+L.control.zoom({ position:'bottomleft' }).addTo(map);
+const ATTR = 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors';
+const ESRI = n => 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/' + n + '/MapServer/tile/{z}/{y}/{x}';
+const base = n => L.layerGroup([L.tileLayer(ESRI(`World_${n}_Gray_Base`), { attribution:ATTR, maxZoom:16 }), L.tileLayer(ESRI(`World_${n}_Gray_Reference`), { maxZoom:16 })]);
+const tiles = { dark: base('Dark'), light: base('Light') };
+function setTheme(t) {
+  theme = t;
+  document.body.classList.toggle('light', t === 'light');
+  map.removeLayer(tiles[t === 'light' ? 'dark' : 'light']);
+  tiles[t].addTo(map);
+  try { localStorage.setItem(LS_KEY + '-theme', t); } catch (e) {}
+}
+setTheme(theme === 'light' ? 'light' : 'dark');
+
+const cluster = L.markerClusterGroup({
+  showCoverageOnHover:false, maxClusterRadius:46, spiderfyOnMaxZoom:true,
+  iconCreateFunction(c) {
+    const cnt = {}; const ms = c.getAllChildMarkers();
+    ms.forEach(m => { cnt[m.hotel.group] = (cnt[m.hotel.group] || 0) + 1; });
+    let acc = 0; const stops = [];
+    Object.keys(GROUPS).forEach(g => { if (!cnt[g]) return; const a = acc / ms.length * 360; acc += cnt[g]; const b = acc / ms.length * 360; stops.push(`${GROUPS[g]} ${a}deg ${b}deg`); });
+    const size = ms.length < 10 ? 38 : ms.length < 30 ? 46 : 54;
+    return L.divIcon({ className:'', iconSize:[size,size],
+      html:`<div class="cl" style="width:${size}px;height:${size}px;background:conic-gradient(${stops.join(',')})"><span style="width:${size-10}px;height:${size-10}px">${ms.length}</span></div>` });
+  }
+});
+map.addLayer(cluster);
+
+function icon(h) {
+  const s = status[h.key];
+  return L.divIcon({ className:'', iconSize:[16,16], iconAnchor:[8,8], popupAnchor:[0,-10],
+    html:`<div class="mk ${s || ''}" style="background:${GROUPS[h.group]}">${s === 'visited' ? '✓' : s === 'wish' ? '♥' : ''}</div>` });
+}
+function card(h) {
+  const s = status[h.key];
+  return `<div class="card">
+    <div class="tag"><i style="background:${GROUPS[h.group]}"></i>${esc(h.group)} · ${esc(h.brand)}</div>
+    <h2>${esc(h.zh)}</h2><div class="en">${esc(h.en)}</div>
+    <blockquote>${esc(h.highlight)}</blockquote>
+    <dl>
+      <dt>设计师</dt><dd>${esc(h.designer)}</dd>
+      <dt>最佳季节</dt><dd>${esc(h.season)}</dd>
+      <dt>所在地</dt><dd>${esc(h.city)} · ${esc(h.country)}（${esc(h.region)}）</dd>
+      <dt>地址</dt><dd>${esc(h.address)}</dd>
+    </dl>
+    <div class="acts">
+      <button data-act="visited" data-id="${h.id}" class="${s === 'visited' ? 'on' : ''}">✓ 已入住</button>
+      <button data-act="wish" data-id="${h.id}" class="${s === 'wish' ? 'on' : ''}">♥ 心愿单</button>
+    </div>
+    <a class="gm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.en + ' ' + h.city)}">在 Google Maps 中查看 →</a>
+  </div>`;
+}
+HOTELS.forEach(h => {
+  h.marker = L.marker([h.lat, h.lng], { icon:icon(h), title:h.zh + ' ' + h.en });
+  h.marker.hotel = h;
+  h.marker.bindPopup(() => card(h), { maxWidth:340, autoPanPadding:[30,30] });
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const h = HOTELS[+b.dataset.id], act = b.dataset.act;
+  if (status[h.key] === act) delete status[h.key]; else status[h.key] = act;
+  save();
+  h.marker.setIcon(icon(h));
+  if (h.marker.isPopupOpen()) h.marker.setPopupContent(card(h));
+  renderStats(); renderList(filtered());
+});
+
+/* ---------- filters ---------- */
+function filtered() {
+  const terms = norm(state.q).split(/\s+/).filter(Boolean);
+  return HOTELS.filter(h =>
+    (!state.groups.size || state.groups.has(h.group)) &&
+    (!state.regions.size || state.regions.has(h.region)) &&
+    (!state.brand || h.brand === state.brand) &&
+    (!state.status || (state.status === 'none' ? !status[h.key] : status[h.key] === state.status)) &&
+    terms.every(t => h._s.includes(t)));
+}
+function chips(el, items, set, color) {
+  el.innerHTML = items.map(([name, n]) => `<button class="chip" data-v="${esc(name)}">${color ? `<i style="background:${GROUPS[name]}"></i>` : ''}${esc(name)}<small>${n}</small></button>`).join('');
+  el.addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    const v = b.dataset.v; set.has(v) ? set.delete(v) : set.add(v);
+    b.classList.toggle('on');
+    if (el.id === 'fGroup') { renderBrands(); }
+    apply(true);
+  });
+}
+const countBy = k => HOTELS.reduce((m, h) => (m[h[k]] = (m[h[k]] || 0) + 1, m), {});
+const gc = countBy('group'), rc = countBy('region');
+chips($('#fGroup'), Object.keys(GROUPS).map(g => [g, gc[g] || 0]), state.groups, true);
+chips($('#fRegion'), REGIONS.map(r => [r, rc[r] || 0]), state.regions, false);
+function renderBrands() {
+  const pool = HOTELS.filter(h => !state.groups.size || state.groups.has(h.group));
+  const bc = pool.reduce((m, h) => (m[h.brand] = (m[h.brand] || 0) + 1, m), {});
+  if (state.brand && !bc[state.brand]) state.brand = '';
+  $('#fBrand').innerHTML = '<option value="">全部品牌</option>' + Object.keys(GROUPS).map(g => {
+    const bs = [...new Set(pool.filter(h => h.group === g).map(h => h.brand))].sort((a, b) => bc[b] - bc[a]);
+    return bs.length ? `<optgroup label="${esc(g)}">${bs.map(b => `<option value="${esc(b)}"${b === state.brand ? ' selected' : ''}>${esc(b)} (${bc[b]})</option>`).join('')}</optgroup>` : '';
+  }).join('');
+}
+renderBrands();
+$('#fBrand').onchange = e => { state.brand = e.target.value; apply(true); };
+$('#fStatus').onchange = e => { state.status = e.target.value; apply(true); };
+let qt; $('#q').oninput = e => { state.q = e.target.value; $('#qx').style.display = state.q ? 'block' : 'none'; clearTimeout(qt); qt = setTimeout(() => apply(true), 160); };
+$('#qx').onclick = () => { $('#q').value = state.q = ''; $('#qx').style.display = 'none'; apply(true); };
+$('#reset').onclick = () => {
+  state.q = state.brand = state.status = ''; state.groups.clear(); state.regions.clear();
+  $('#q').value = ''; $('#qx').style.display = 'none'; $('#fStatus').value = '';
+  document.querySelectorAll('.chip.on').forEach(c => c.classList.remove('on'));
+  renderBrands(); apply(true);
+};
+
+function fit(list) {
+  if (!list.length) return;
+  if (list.length === 1) return map.setView([list[0].lat, list[0].lng], 13);
+  map.fitBounds(L.latLngBounds(list.map(h => [h.lat, h.lng])), { padding:[60,60], maxZoom:13 });
+}
+function apply(doFit) {
+  const list = filtered();
+  cluster.clearLayers();
+  cluster.addLayers(list.map(h => h.marker));
+  renderList(list);
+  if (doFit) fit(list);
+}
+function renderList(list) {
+  $('#count').textContent = `显示 ${list.length} / ${HOTELS.length} 家`;
+  $('#list').innerHTML = list.length ? list.map(h => {
+    const s = status[h.key];
+    return `<div class="item" data-go="${h.id}"><span class="dot" style="background:${GROUPS[h.group]}"></span><div>
+      <div class="zh">${esc(h.zh)}</div><div class="en">${esc(h.en)}</div>
+      <div class="ds">${esc(h.city)} · ${esc(h.country)} — <b>${esc(h.designer)}</b></div></div>
+      <span class="st">${s === 'visited' ? '✓' : s === 'wish' ? '♥' : ''}</span></div>`;
+  }).join('') : '<div class="empty">没有符合条件的酒店<br>试试放宽筛选条件</div>';
+}
+$('#list').addEventListener('click', e => {
+  const it = e.target.closest('[data-go]'); if (!it) return;
+  const h = HOTELS[+it.dataset.go];
+  document.body.classList.remove('open');
+  cluster.zoomToShowLayer(h.marker, () => h.marker.openPopup());
+});
+function renderStats() {
+  const v = HOTELS.filter(h => status[h.key] === 'visited'), w = HOTELS.filter(h => status[h.key] === 'wish');
+  $('#nVisited').textContent = v.length; $('#nWish').textContent = w.length; $('#nTotal').textContent = HOTELS.length;
+  $('#pbar').style.width = (v.length / HOTELS.length * 100) + '%';
+  $('#gstats').innerHTML = Object.keys(GROUPS).map(g => `<span><i style="background:${GROUPS[g]}"></i>${esc(g)} ${v.filter(h => h.group === g).length}/${gc[g] || 0}</span>`).join('');
+}
+$('#legend').innerHTML = Object.keys(GROUPS).map(g => `<div><i style="background:${GROUPS[g]}"></i>${esc(g)}</div>`).join('') + '<div style="margin-top:4px;border-top:1px solid var(--line);padding-top:4px">✓ 已入住　♥ 心愿单</div>';
+
+/* ---------- CSV ---------- */
+function toCSV(list) {
+  const cell = v => /[",\r\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+  const label = { visited:'已入住', wish:'心愿单' };
+  const rows = [CSV_COLS.map(c => c[0]).concat('打卡状态')];
+  list.forEach(h => rows.push(CSV_COLS.map(c => h[c[1]]).concat(label[status[h.key]] || '')));
+  return '\uFEFF' + rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+function exportCSV(list, name) {
+  if (!list.length) return toast('当前没有可导出的酒店');
+  const url = URL.createObjectURL(new Blob([toCSV(list)], { type:'text/csv;charset=utf-8' }));
+  const a = Object.assign(document.createElement('a'), { href:url, download:name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  toast(`已导出 ${list.length} 家酒店 · ${name}`);
+}
+let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2600); }
+$('#exportBtn').onclick = $('#mExport').onclick = () => exportCSV(HOTELS, 'luxury_design_hotels.csv');
+$('#mExportF').onclick = () => exportCSV(filtered(), 'luxury_design_hotels_filtered.csv');
+$('#guideBtn').onclick = () => $('#modal').classList.add('show');
+$('#mClose').onclick = () => $('#modal').classList.remove('show');
+$('#modal').onclick = e => { if (e.target.id === 'modal') e.target.classList.remove('show'); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#modal').classList.remove('show'); });
+$('#themeBtn').onclick = () => setTheme(theme === 'dark' ? 'light' : 'dark');
+$('#fitBtn').onclick = () => fit(filtered());
+$('#menuBtn').onclick = () => { document.body.classList.toggle('open'); };
+map.on('click', () => document.body.classList.remove('open'));
+
+renderStats(); apply(false); fit(HOTELS);
+</script>
+</body>
+</html>

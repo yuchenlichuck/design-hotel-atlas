@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>全球百大顶奢设计酒店地图 · The Design Hotel Atlas</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<style>
+:root{
+  --bg:#0b0b0c;--panel:#111113;--panel2:#18181b;--line:#2a2824;--text:#ece7dc;--muted:#8f897c;
+  --gold:#c9a961;--gold2:#e6cf8f;--shadow:0 12px 40px rgba(0,0,0,.55);
+  --serif:"Cormorant Garamond","Didot","Bodoni MT",Georgia,"Songti SC","Noto Serif CJK SC","Source Han Serif SC",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+}
+body.light{--bg:#f4f1ea;--panel:#fbf9f4;--panel2:#f1ede3;--line:#ddd5c3;--text:#1c1a16;--muted:#7a7365;--gold:#9a7b2f;--gold2:#7d621f;--shadow:0 12px 40px rgba(60,50,20,.18)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:13px;display:flex;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+#side{width:380px;flex:none;height:100%;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:1000}
+#map{flex:1;height:100%;background:var(--bg)}
+header{padding:22px 22px 14px;border-bottom:1px solid var(--line)}
+.eyebrow{font-size:10px;letter-spacing:.38em;color:var(--gold);text-transform:uppercase}
+h1{font-family:var(--serif);font-weight:500;font-size:25px;letter-spacing:.06em;margin:8px 0 2px;line-height:1.25}
+.sub{font-family:var(--serif);font-style:italic;color:var(--muted);font-size:14px;letter-spacing:.04em}
+.progress{margin-top:14px}
+.prow{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:var(--muted);letter-spacing:.08em}
+.prow b{font-family:var(--serif);font-size:20px;font-weight:500;color:var(--gold2);letter-spacing:0;margin-right:2px}
+.bar{height:2px;background:var(--line);margin-top:8px;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--gold),var(--gold2));transition:width .4s}
+.gstats{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:9px;font-size:10.5px;color:var(--muted)}
+.gstats span i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.controls{padding:14px 22px 10px;border-bottom:1px solid var(--line)}
+.search{position:relative}
+.search input{width:100%;background:var(--panel2);border:1px solid var(--line);padding:10px 30px 10px 12px;outline:none;border-radius:2px;letter-spacing:.02em}
+.search input:focus{border-color:var(--gold)}
+.search input::placeholder{color:var(--muted)}
+.search button{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--muted);font-size:16px;padding:4px 8px;display:none}
+.flabel{font-size:9.5px;letter-spacing:.3em;color:var(--muted);text-transform:uppercase;margin:13px 0 7px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:none;border:1px solid var(--line);padding:5px 10px;border-radius:20px;font-size:11.5px;color:var(--muted);transition:.15s;white-space:nowrap}
+.chip:hover{border-color:var(--gold);color:var(--text)}
+.chip.on{border-color:var(--gold);color:var(--gold2);background:rgba(201,169,97,.1)}
+.chip i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:0}
+.chip small{opacity:.6;margin-left:4px;font-size:10px}
+.row2{display:flex;gap:8px;margin-top:12px}
+select{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line);padding:8px 8px;border-radius:2px;outline:none}
+select:focus{border-color:var(--gold)}
+.meta{display:flex;justify-content:space-between;align-items:center;padding:10px 22px;font-size:11px;color:var(--muted);letter-spacing:.06em;border-bottom:1px solid var(--line)}
+.meta button{background:none;border:0;color:var(--gold);font-size:11px;padding:0;letter-spacing:.06em}
+#list{flex:1;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.item{padding:12px 22px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;gap:11px;transition:background .15s}
+.item:hover{background:var(--panel2)}
+.item .dot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none}
+.item .zh{font-family:var(--serif);font-size:15.5px;letter-spacing:.03em}
+.item .en{font-family:var(--serif);font-style:italic;color:var(--muted);font-size:12.5px;margin-top:1px}
+.item .ds{font-size:11px;color:var(--muted);margin-top:4px}
+.item .ds b{color:var(--gold);font-weight:400}
+.item .st{margin-left:auto;flex:none;color:var(--gold2);font-size:12px;padding-top:3px}
+.empty{padding:40px 22px;text-align:center;color:var(--muted);font-family:var(--serif);font-style:italic;font-size:15px}
+footer{padding:12px 22px;border-top:1px solid var(--line);display:flex;gap:8px}
+.btn{flex:1;background:none;border:1px solid var(--gold);color:var(--gold2);padding:9px 6px;font-size:11.5px;letter-spacing:.12em;border-radius:2px;transition:.15s}
+.btn:hover,.btn.solid{background:var(--gold);color:#0b0b0c}
+.btn.solid:hover{background:var(--gold2)}
+.btn.ghost{border-color:var(--line);color:var(--muted)}
+.btn.ghost:hover{background:none;border-color:var(--gold);color:var(--gold2)}
+.fab{position:absolute;z-index:900;right:14px;background:var(--panel);border:1px solid var(--line);color:var(--gold2);width:40px;height:40px;border-radius:50%;box-shadow:var(--shadow);font-size:16px;display:flex;align-items:center;justify-content:center}
+.fab:hover{border-color:var(--gold)}
+#themeBtn{top:14px}
+#fitBtn{top:62px}
+#menuBtn{display:none;top:110px}
+.legend{position:absolute;z-index:900;right:14px;bottom:26px;background:var(--panel);border:1px solid var(--line);padding:10px 14px;box-shadow:var(--shadow);font-size:11px;color:var(--muted);line-height:1.9;border-radius:2px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px}
+/* markers */
+.mk{width:16px;height:16px;border-radius:50%;border:2px solid rgba(11,11,12,.85);box-shadow:0 0 0 1px rgba(255,255,255,.25),0 2px 8px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:10px;line-height:1;color:#0b0b0c;font-weight:700;transition:transform .15s}
+.mk:hover{transform:scale(1.35)}
+.mk.visited{width:22px;height:22px;margin:-3px;box-shadow:0 0 0 2px var(--gold2),0 2px 10px rgba(0,0,0,.6)}
+.mk.wish{width:22px;height:22px;margin:-3px;box-shadow:0 0 0 2px #fff,0 2px 10px rgba(0,0,0,.6)}
+.cl{border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 14px rgba(0,0,0,.55)}
+.cl span{background:var(--panel);color:var(--gold2);border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:15px}
+/* popup */
+.leaflet-container{font-family:var(--sans);background:var(--bg)}
+.leaflet-popup-content-wrapper{background:var(--panel);color:var(--text);border-radius:3px;border:1px solid var(--gold);box-shadow:var(--shadow);padding:0}
+.leaflet-popup-content{margin:0;width:320px!important;max-width:78vw}
+.leaflet-popup-tip{background:var(--panel);border:1px solid var(--gold)}
+.leaflet-container a.leaflet-popup-close-button{color:var(--muted);top:8px;right:8px}
+.card{padding:20px 20px 16px}
+.card .tag{font-size:9.5px;letter-spacing:.26em;text-transform:uppercase;display:flex;align-items:center;gap:7px;color:var(--muted);padding-right:16px}
+.card .tag i{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
+.card h2{font-family:var(--serif);font-weight:500;font-size:22px;margin:9px 0 1px;letter-spacing:.04em;line-height:1.25}
+.card .en{font-family:var(--serif);font-style:italic;color:var(--muted);font-size:14px}
+.card blockquote{margin:14px 0;padding:11px 14px;border-left:2px solid var(--gold);background:var(--panel2);font-family:var(--serif);font-size:15px;line-height:1.6;letter-spacing:.02em}
+.card dl{margin:0;display:grid;grid-template-columns:62px 1fr;gap:6px 10px;font-size:12px;line-height:1.5}
+.card dt{color:var(--gold);font-size:10px;letter-spacing:.14em;padding-top:2px}
+.card dd{margin:0}
+.card .acts{display:flex;gap:8px;margin-top:15px}
+.card .acts button{flex:1;background:none;border:1px solid var(--line);padding:8px 4px;font-size:12px;border-radius:2px;color:var(--muted);transition:.15s}
+.card .acts button:hover{border-color:var(--gold);color:var(--gold2)}
+.card .acts button.on{background:var(--gold);border-color:var(--gold);color:#0b0b0c}
+.card .gm{display:block;margin-top:11px;text-align:center;color:var(--muted);font-size:11px;letter-spacing:.1em;text-decoration:none}
+.card .gm:hover{color:var(--gold2)}
+.leaflet-control-zoom a{background:var(--panel)!important;color:var(--gold2)!important;border-color:var(--line)!important}
+.leaflet-control-attribution{background:rgba(0,0,0,.45)!important;color:#888!important;font-size:9.5px}
+.leaflet-control-attribution a{color:#aaa!important}
+body.light .leaflet-control-attribution{background:rgba(255,255,255,.7)!important}
+/* modal */
+#modal{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(3px)}
+#modal.show{display:flex}
+.mbox{background:var(--panel);border:1px solid var(--gold);max-width:580px;width:100%;max-height:88vh;overflow:auto;padding:30px 32px 26px;position:relative;box-shadow:var(--shadow);border-radius:3px}
+.mbox h3{font-family:var(--serif);font-weight:500;font-size:23px;margin:8px 0 4px;letter-spacing:.05em}
+.mbox .x{position:absolute;top:12px;right:14px;background:none;border:0;color:var(--muted);font-size:22px}
+.mbox ol{padding:0;margin:18px 0 0;list-style:none;counter-reset:s}
+.mbox li{counter-increment:s;position:relative;padding:0 0 15px 44px;line-height:1.7;font-size:13px}
+.mbox li:before{content:counter(s,decimal-leading-zero);position:absolute;left:0;top:-3px;font-family:var(--serif);font-size:21px;color:var(--gold)}
+.mbox code{background:var(--panel2);border:1px solid var(--line);padding:1px 6px;border-radius:2px;font-size:12px;color:var(--gold2)}
+.mbox a{color:var(--gold2)}
+.mbox .tip{border-top:1px solid var(--line);margin-top:6px;padding-top:14px;color:var(--muted);font-size:12px;line-height:1.7}
+.mbox .macts{display:flex;gap:10px;margin-top:18px}
+#toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%) translateY(20px);background:var(--panel);border:1px solid var(--gold);color:var(--gold2);padding:10px 20px;z-index:4000;opacity:0;transition:.3s;pointer-events:none;font-size:12px;letter-spacing:.08em;border-radius:2px}
+#toast.show{opacity:1;transform:translateX(-50%)}
+@media(max-width:820px){
+  #side{position:absolute;left:0;top:0;width:min(380px,92vw);transform:translateX(-100%);transition:transform .3s;box-shadow:var(--shadow)}
+  body.open #side{transform:none}
+  #menuBtn{display:flex}
+  .legend{display:none}
+}
+</style>
+</head>
+<body>
+<aside id="side">
+  <header>
+    <div class="eyebrow">The Design Hotel Atlas</div>
+    <h1>全球百大顶奢设计酒店地图</h1>
+    <div class="sub">__COUNT__ flagship hotels of architectural distinction</div>
+    <div class="progress">
+      <div class="prow"><span><b id="nVisited">0</b>/ <span id="nTotal"></span> 已入住</span><span><b id="nWish">0</b>心愿单</span></div>
+      <div class="bar"><i id="pbar" style="width:0"></i></div>
+      <div class="gstats" id="gstats"></div>
+    </div>
+  </header>
+  <div class="controls">
+    <div class="search"><input id="q" type="search" placeholder="搜索酒店、城市、品牌或建筑师（如 Kerry Hill）" autocomplete="off"><button id="qx" title="清除">×</button></div>
+    <div class="flabel">集团</div>
+    <div class="chips" id="fGroup"></div>
+    <div class="flabel">区域</div>
+    <div class="chips" id="fRegion"></div>
+    <div class="row2">
+      <select id="fBrand" title="品牌"></select>
+      <select id="fStatus" title="打卡状态">
+        <option value="">全部状态</option><option value="visited">✓ 已入住</option><option value="wish">♥ 心愿单</option><option value="none">未标记</option>
+      </select>
+    </div>
+  </div>
+  <div class="meta"><span id="count"></span><button id="reset">重置筛选</button></div>
+  <div id="list"></div>
+  <footer>
+    <button class="btn solid" id="exportBtn">导出 CSV</button>
+    <button class="btn" id="guideBtn">My Maps 导入教程</button>
+  </footer>
+</aside>
+<div id="map"></div>
+<button class="fab" id="themeBtn" title="切换深 / 浅底图">◐</button>
+<button class="fab" id="fitBtn" title="显示全部结果">⤢</button>
+<button class="fab" id="menuBtn" title="筛选与列表">☰</button>
+<div class="legend" id="legend"></div>
+
+<div id="modal"><div class="mbox">
+  <button class="x" id="mClose">×</button>
+  <div class="eyebrow">Google My Maps</div>
+  <h3>将酒店清单导入 Google 我的地图</h3>
+  <ol>
+    <li>点击下方 <b>导出 CSV</b>，得到 <code>luxury_design_hotels.csv</code>（UTF-8 带 BOM，中文不会乱码）。</li>
+    <li>打开 <a href="https://www.google.com/mymaps" target="_blank" rel="noopener">google.com/mymaps</a>，登录后点击 <b>创建新地图</b>。</li>
+    <li>在左上角未命名图层下点击 <b>导入</b>，上传刚才的 CSV 文件。</li>
+    <li>“选择用于放置地标的列”：勾选 <code>纬度</code> 与 <code>经度</code>（会自动识别为纬度 / 经度）。</li>
+    <li>“选择用作地标标题的列”：选择 <code>中文名称</code>（或 <code>英文名称</code>），点击 <b>完成</b>。</li>
+    <li>想按集团着色：图层下点击 <b>统一样式 → 按数据列设置样式 → 所属集团</b>；也可选 <code>区域</code> 或 <code>打卡状态</code>。</li>
+    <li>手机端打开 Google Maps → <b>已保存 → 地图</b>，即可在旅途中随时查看。</li>
+  </ol>
+  <div class="tip">提示：单个图层上限 2000 行，本表可一次导入。导出的 CSV 会附带你当前的「已入住 / 心愿单」标记（<code>打卡状态</code> 列）。打卡数据仅保存在本浏览器的 localStorage 中。</div>
+  <div class="macts">
+    <button class="btn solid" id="mExport">导出全部 CSV</button>
+    <button class="btn" id="mExportF">仅导出当前筛选结果</button>
+  </div>
+</div></div>
+<div id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+const HOTELS = /*__DATA__*/[];
+const GROUPS = {'独立奢牌':'#d4af37','万豪系':'#e0566f','凯悦系':'#5aa9e6','希尔顿系':'#4fc7a0','洲际/雅高系':'#b08cf0'};
+const REGIONS = ['东亚','东南亚','欧洲','中东','北美','海岛'];
+const CSV_COLS = [['中文名称','zh'],['英文名称','en'],['所属集团','group'],['品牌','brand'],['主创建筑/室内设计师','designer'],['地址','address'],['城市','city'],['国家','country'],['区域','region'],['最佳入住季节','season'],['设计美学亮点','highlight'],['纬度','lat'],['经度','lng']];
+const LS_KEY = 'design-hotel-atlas-v1';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+
+let status = {};
+try { status = JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {}; } catch (e) {}
+let theme = 'dark';
+try { theme = localStorage.getItem(LS_KEY + '-theme') || 'dark'; } catch (e) {}
+const save = () => { try { localStorage.setItem(LS_KEY, JSON.stringify(status)); } catch (e) {} };
+
+HOTELS.forEach((h, i) => { h.id = i; h.key = h.en; h._s = norm([h.zh,h.en,h.group,h.brand,h.designer,h.address,h.city,h.country,h.region,h.highlight].join(' ')); });
+const state = { q:'', groups:new Set(), regions:new Set(), brand:'', status:'' };
+
+/* ---------- map ---------- */
+const map = L.map('map', { zoomControl:false, worldCopyJump:true, minZoom:2, maxZoom:16 }).setView([28, 60], 3);
+L.control.zoom({ position:'bottomleft' }).addTo(map);
+const ATTR = 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors';
+const ESRI = n => 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/' + n + '/MapServer/tile/{z}/{y}/{x}';
+const base = n => L.layerGroup([L.tileLayer(ESRI(`World_${n}_Gray_Base`), { attribution:ATTR, maxZoom:16 }), L.tileLayer(ESRI(`World_${n}_Gray_Reference`), { maxZoom:16 })]);
+const tiles = { dark: base('Dark'), light: base('Light') };
+function setTheme(t) {
+  theme = t;
+  document.body.classList.toggle('light', t === 'light');
+  map.removeLayer(tiles[t === 'light' ? 'dark' : 'light']);
+  tiles[t].addTo(map);
+  try { localStorage.setItem(LS_KEY + '-theme', t); } catch (e) {}
+}
+setTheme(theme === 'light' ? 'light' : 'dark');
+
+const cluster = L.markerClusterGroup({
+  showCoverageOnHover:false, maxClusterRadius:46, spiderfyOnMaxZoom:true,
+  iconCreateFunction(c) {
+    const cnt = {}; const ms = c.getAllChildMarkers();
+    ms.forEach(m => { cnt[m.hotel.group] = (cnt[m.hotel.group] || 0) + 1; });
+    let acc = 0; const stops = [];
+    Object.keys(GROUPS).forEach(g => { if (!cnt[g]) return; const a = acc / ms.length * 360; acc += cnt[g]; const b = acc / ms.length * 360; stops.push(`${GROUPS[g]} ${a}deg ${b}deg`); });
+    const size = ms.length < 10 ? 38 : ms.length < 30 ? 46 : 54;
+    return L.divIcon({ className:'', iconSize:[size,size],
+      html:`<div class="cl" style="width:${size}px;height:${size}px;background:conic-gradient(${stops.join(',')})"><span style="width:${size-10}px;height:${size-10}px">${ms.length}</span></div>` });
+  }
+});
+map.addLayer(cluster);
+
+function icon(h) {
+  const s = status[h.key];
+  return L.divIcon({ className:'', iconSize:[16,16], iconAnchor:[8,8], popupAnchor:[0,-10],
+    html:`<div class="mk ${s || ''}" style="background:${GROUPS[h.group]}">${s === 'visited' ? '✓' : s === 'wish' ? '♥' : ''}</div>` });
+}
+function card(h) {
+  const s = status[h.key];
+  return `<div class="card">
+    <div class="tag"><i style="background:${GROUPS[h.group]}"></i>${esc(h.group)} · ${esc(h.brand)}</div>
+    <h2>${esc(h.zh)}</h2><div class="en">${esc(h.en)}</div>
+    <blockquote>${esc(h.highlight)}</blockquote>
+    <dl>
+      <dt>设计师</dt><dd>${esc(h.designer)}</dd>
+      <dt>最佳季节</dt><dd>${esc(h.season)}</dd>
+      <dt>所在地</dt><dd>${esc(h.city)} · ${esc(h.country)}（${esc(h.region)}）</dd>
+      <dt>地址</dt><dd>${esc(h.address)}</dd>
+    </dl>
+    <div class="acts">
+      <button data-act="visited" data-id="${h.id}" class="${s === 'visited' ? 'on' : ''}">✓ 已入住</button>
+      <button data-act="wish" data-id="${h.id}" class="${s === 'wish' ? 'on' : ''}">♥ 心愿单</button>
+    </div>
+    <a class="gm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.en + ' ' + h.city)}">在 Google Maps 中查看 →</a>
+  </div>`;
+}
+HOTELS.forEach(h => {
+  h.marker = L.marker([h.lat, h.lng], { icon:icon(h), title:h.zh + ' ' + h.en });
+  h.marker.hotel = h;
+  h.marker.bindPopup(() => card(h), { maxWidth:340, autoPanPadding:[30,30] });
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const h = HOTELS[+b.dataset.id], act = b.dataset.act;
+  if (status[h.key] === act) delete status[h.key]; else status[h.key] = act;
+  save();
+  h.marker.setIcon(icon(h));
+  if (h.marker.isPopupOpen()) h.marker.setPopupContent(card(h));
+  renderStats(); renderList(filtered());
+});
+
+/* ---------- filters ---------- */
+function filtered() {
+  const terms = norm(state.q).split(/\s+/).filter(Boolean);
+  return HOTELS.filter(h =>
+    (!state.groups.size || state.groups.has(h.group)) &&
+    (!state.regions.size || state.regions.has(h.region)) &&
+    (!state.brand || h.brand === state.brand) &&
+    (!state.status || (state.status === 'none' ? !status[h.key] : status[h.key] === state.status)) &&
+    terms.every(t => h._s.includes(t)));
+}
+function chips(el, items, set, color) {
+  el.innerHTML = items.map(([name, n]) => `<button class="chip" data-v="${esc(name)}">${color ? `<i style="background:${GROUPS[name]}"></i>` : ''}${esc(name)}<small>${n}</small></button>`).join('');
+  el.addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    const v = b.dataset.v; set.has(v) ? set.delete(v) : set.add(v);
+    b.classList.toggle('on');
+    if (el.id === 'fGroup') { renderBrands(); }
+    apply(true);
+  });
+}
+const countBy = k => HOTELS.reduce((m, h) => (m[h[k]] = (m[h[k]] || 0) + 1, m), {});
+const gc = countBy('group'), rc = countBy('region');
+chips($('#fGroup'), Object.keys(GROUPS).map(g => [g, gc[g] || 0]), state.groups, true);
+chips($('#fRegion'), REGIONS.map(r => [r, rc[r] || 0]), state.regions, false);
+function renderBrands() {
+  const pool = HOTELS.filter(h => !state.groups.size || state.groups.has(h.group));
+  const bc = pool.reduce((m, h) => (m[h.brand] = (m[h.brand] || 0) + 1, m), {});
+  if (state.brand && !bc[state.brand]) state.brand = '';
+  $('#fBrand').innerHTML = '<option value="">全部品牌</option>' + Object.keys(GROUPS).map(g => {
+    const bs = [...new Set(pool.filter(h => h.group === g).map(h => h.brand))].sort((a, b) => bc[b] - bc[a]);
+    return bs.length ? `<optgroup label="${esc(g)}">${bs.map(b => `<option value="${esc(b)}"${b === state.brand ? ' selected' : ''}>${esc(b)} (${bc[b]})</option>`).join('')}</optgroup>` : '';
+  }).join('');
+}
+renderBrands();
+$('#fBrand').onchange = e => { state.brand = e.target.value; apply(true); };
+$('#fStatus').onchange = e => { state.status = e.target.value; apply(true); };
+let qt; $('#q').oninput = e => { state.q = e.target.value; $('#qx').style.display = state.q ? 'block' : 'none'; clearTimeout(qt); qt = setTimeout(() => apply(true), 160); };
+$('#qx').onclick = () => { $('#q').value = state.q = ''; $('#qx').style.display = 'none'; apply(true); };
+$('#reset').onclick = () => {
+  state.q = state.brand = state.status = ''; state.groups.clear(); state.regions.clear();
+  $('#q').value = ''; $('#qx').style.display = 'none'; $('#fStatus').value = '';
+  document.querySelectorAll('.chip.on').forEach(c => c.classList.remove('on'));
+  renderBrands(); apply(true);
+};
+
+function fit(list) {
+  if (!list.length) return;
+  if (list.length === 1) return map.setView([list[0].lat, list[0].lng], 13);
+  map.fitBounds(L.latLngBounds(list.map(h => [h.lat, h.lng])), { padding:[60,60], maxZoom:13 });
+}
+function apply(doFit) {
+  const list = filtered();
+  cluster.clearLayers();
+  cluster.addLayers(list.map(h => h.marker));
+  renderList(list);
+  if (doFit) fit(list);
+}
+function renderList(list) {
+  $('#count').textContent = `显示 ${list.length} / ${HOTELS.length} 家`;
+  $('#list').innerHTML = list.length ? list.map(h => {
+    const s = status[h.key];
+    return `<div class="item" data-go="${h.id}"><span class="dot" style="background:${GROUPS[h.group]}"></span><div>
+      <div class="zh">${esc(h.zh)}</div><div class="en">${esc(h.en)}</div>
+      <div class="ds">${esc(h.city)} · ${esc(h.country)} — <b>${esc(h.designer)}</b></div></div>
+      <span class="st">${s === 'visited' ? '✓' : s === 'wish' ? '♥' : ''}</span></div>`;
+  }).join('') : '<div class="empty">没有符合条件的酒店<br>试试放宽筛选条件</div>';
+}
+$('#list').addEventListener('click', e => {
+  const it = e.target.closest('[data-go]'); if (!it) return;
+  const h = HOTELS[+it.dataset.go];
+  document.body.classList.remove('open');
+  cluster.zoomToShowLayer(h.marker, () => h.marker.openPopup());
+});
+function renderStats() {
+  const v = HOTELS.filter(h => status[h.key] === 'visited'), w = HOTELS.filter(h => status[h.key] === 'wish');
+  $('#nVisited').textContent = v.length; $('#nWish').textContent = w.length; $('#nTotal').textContent = HOTELS.length;
+  $('#pbar').style.width = (v.length / HOTELS.length * 100) + '%';
+  $('#gstats').innerHTML = Object.keys(GROUPS).map(g => `<span><i style="background:${GROUPS[g]}"></i>${esc(g)} ${v.filter(h => h.group === g).length}/${gc[g] || 0}</span>`).join('');
+}
+$('#legend').innerHTML = Object.keys(GROUPS).map(g => `<div><i style="background:${GROUPS[g]}"></i>${esc(g)}</div>`).join('') + '<div style="margin-top:4px;border-top:1px solid var(--line);padding-top:4px">✓ 已入住　♥ 心愿单</div>';
+
+/* ---------- CSV ---------- */
+function toCSV(list) {
+  const cell = v => /[",\r\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+  const label = { visited:'已入住', wish:'心愿单' };
+  const rows = [CSV_COLS.map(c => c[0]).concat('打卡状态')];
+  list.forEach(h => rows.push(CSV_COLS.map(c => h[c[1]]).concat(label[status[h.key]] || '')));
+  return '\uFEFF' + rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+function exportCSV(list, name) {
+  if (!list.length) return toast('当前没有可导出的酒店');
+  const url = URL.createObjectURL(new Blob([toCSV(list)], { type:'text/csv;charset=utf-8' }));
+  const a = Object.assign(document.createElement('a'), { href:url, download:name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  toast(`已导出 ${list.length} 家酒店 · ${name}`);
+}
+let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2600); }
+$('#exportBtn').onclick = $('#mExport').onclick = () => exportCSV(HOTELS, 'luxury_design_hotels.csv');
+$('#mExportF').onclick = () => exportCSV(filtered(), 'luxury_design_hotels_filtered.csv');
+$('#guideBtn').onclick = () => $('#modal').classList.add('show');
+$('#mClose').onclick = () => $('#modal').classList.remove('show');
+$('#modal').onclick = e => { if (e.target.id === 'modal') e.target.classList.remove('show'); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#modal').classList.remove('show'); });
+$('#themeBtn').onclick = () => setTheme(theme === 'dark' ? 'light' : 'dark');
+$('#fitBtn').onclick = () => fit(filtered());
+$('#menuBtn').onclick = () => { document.body.classList.toggle('open'); };
+map.on('click', () => document.body.classList.remove('open'));
+
+renderStats(); apply(false); fit(HOTELS);
+</script>
+</body>
+</html>
